@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.56.3
+- « Je lui fais confiance » et « Ce n'est pas du spam » : le choix est gardé pour le message ET pour l'expéditeur ; le message ne redevient plus « suspect » (après une relève, un retour du Spam ou un nouveau message du même expéditeur).
+- Mac : le glissé de suppression / archivage au pavé tactile atteint ses seuils du premier coup (il fallait souvent glisser deux fois).
+
 ## 1.56.2
 - Rédaction : cliquer sur une proposition de l'auto-complétion insère bien l'adresse choisie (le choix est appliqué directement, sans dépendre de la mécanique interne de Qt).
 - Spam absent d'une boîte Gmail : le journal indique maintenant si le serveur ne propose aucun dossier Spam (réglage Gmail « Afficher dans IMAP ») ou si le dossier est illisible, avec la raison.

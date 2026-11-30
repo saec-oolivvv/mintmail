@@ -203,7 +203,7 @@ class MessageList(QListView):
                     return super().wheelEvent(e)
                 self._wheel, self._dx = True, 0.0
                 self._row = idx.row()
-            self._set(self._row, self._dx + ax * GS.WHEEL_GAIN * 0.5)        # revenir vers l'origine réduit le glissement : sous le seuil, rien ne se passe
+            self._set(self._row, self._dx + ax * GS.WHEEL_GAIN * GS.WHEEL_FACTOR)        # revenir vers l'origine réduit le glissement : sous le seuil, rien ne se passe
             self._idle.start(self.IDLE_PHASE_MS if phase != Qt.NoScrollPhase else self.IDLE_MS)
             e.accept()
             return

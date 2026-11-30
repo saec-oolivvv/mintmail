@@ -1488,6 +1488,10 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
             return
         if dest in ("trash", "spam"):
             self.cache.update_many([m.id for m in msgs], unread=False)
+        if dest == "inbox" and any(m.folder == "spam" for m in msgs):
+            for m in msgs:
+                if m.folder == "spam":
+                    self._trust_sender(m)                                 # « Ce n'est pas du spam » : votre choix est gardé, le message ne redevient pas « suspect »
         op_ids = self.engine.move(msgs, dest)
         self.reload()
         self._background(lambda: self.engine.finish_move(msgs, dest, op_ids), "move")
@@ -2269,7 +2273,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
                 cache = self.engine.cache
                 known = any(c.get("source") == "manual" for c in cache.contacts_list((msg.sender_email or "").lower(), limit=5)
                             if (c.get("email") or "").lower() == (msg.sender_email or "").lower())
-                why = SU.should_ask(msg, cache.ai_get(msg.id, "analysis"), bool(cache.ai_get(msg.id, "suspect_ok")), known)
+                trusted = (msg.sender_email or "").lower().strip() in (self.config.get("trusted_senders") or [])
+                why = SU.should_ask(msg, cache.ai_get(msg.id, "analysis"), bool(cache.ai_get(msg.id, "suspect_ok")) or trusted, known)
         except Exception:
             why = []
         if why:
@@ -2286,7 +2291,21 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         msg = getattr(self, "shown", None)
         self.suspect_bar.hide()
         if msg is not None:
+            self._trust_sender(msg)
+
+    def _trust_sender(self, msg):
+        """Mémorise « légitime » pour ce message ET pour cet expéditeur : la question n'est plus posée (ni après une relève, ni pour ses prochains messages)."""
+        try:
             self.engine.cache.ai_set(msg.id, "suspect_ok", {"ok": True})
+            em = (msg.sender_email or "").lower().strip()
+            if em:
+                ts = list(self.config.get("trusted_senders") or [])
+                if em not in ts:
+                    ts.append(em)
+                    self.config["trusted_senders"] = ts
+                    self.config.save()
+        except Exception:
+            pass
 
     def _fill_images_menu(self, msg):
         m = self.images_menu

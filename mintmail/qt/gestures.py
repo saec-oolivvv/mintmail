@@ -21,6 +21,10 @@ SWIPE_SHORT, SWIPE_LONG = 130, 320                      # seuils volontairement 
 WHEEL_GAIN = 1.0                                       # pixels de glissement par unité de défilement horizontal du pavé tactile
 
 
+import sys
+WHEEL_FACTOR = 1.0 if sys.platform == "darwin" else 0.5     # Mac : le glissé au pavé tactile doit atteindre les seuils du premier coup (avant, il fallait souvent le refaire)
+
+
 def settings(config) -> Dict[str, str]:
     """Actions configurées (valeurs inconnues ou absentes → réglage par défaut)."""
     out = dict(DEFAULT_SWIPE)
