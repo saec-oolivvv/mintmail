@@ -121,6 +121,23 @@ def draft_args(msg) -> Dict:
                 in_reply_to=msg.message_id, references=msg.references, attachments=[a["path"] for a in msg.attachments], draft_id=msg.id)
 
 
+def clean_recipients(text: str) -> str:
+    """Champ de destinataires remis au propre : retire un éventuel « · société » resté de l'auto-complétion, les séparateurs en trop, et réécrit chaque adresse en « Nom <adresse> »."""
+    from email.utils import formataddr, getaddresses
+    t = re.sub(r"\s+·\s+[^,;<>]*(?=[,;]|$)", "", text or "")
+    out = []
+    t = re.sub(r"\s*[,;]\s*(?=[,;]|$)", "", t.replace(";", ","))
+    for name, addr in getaddresses([t]):
+        addr = addr.strip().strip("<>").strip()
+        if addr:
+            out.append(formataddr((name.strip(), addr)) if name.strip() and name.strip().lower() != addr.lower() else addr)
+    return ", ".join(out)
+
+
+def invalid_recipients(*fields) -> list:
+    return [a for f in fields for a in split_addresses(f) if not EMAIL_RE.match(a)]
+
+
 def valid_recipients(to, cc="", bcc="") -> bool:
     for field in (to, cc, bcc):
         if any(not EMAIL_RE.match(a) for a in split_addresses(field)):

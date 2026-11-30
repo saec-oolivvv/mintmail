@@ -550,8 +550,13 @@ class ComposeWindow(QMainWindow):
         self.do_send(max(0, ts - time.time()), scheduled=True)
 
     def do_send(self, delay, scheduled=False):
+        for fld in (self.to, self.cc, self.bcc):
+            clean = C.clean_recipients(fld.text())
+            if clean != fld.text().strip().rstrip(",").strip():
+                fld.setText(clean)
         if not C.valid_recipients(self.to.text(), self.cc.text(), self.bcc.text()):
-            QMessageBox.warning(self, tr("Nouveau message"), tr("Adresse de destinataire manquante ou invalide."))
+            bad = C.invalid_recipients(self.to.text(), self.cc.text(), self.bcc.text())
+            QMessageBox.warning(self, tr("Nouveau message"), tr("Adresse de destinataire manquante ou invalide.") + ("\n\n" + ", ".join(bad[:3]) if bad else ""))
             self.to.setFocus()
             return
         if not self.subject.text().strip():

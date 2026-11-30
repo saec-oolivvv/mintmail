@@ -39,7 +39,7 @@ class AddressCompleter(QCompleter):
         self._rows = []
         for name, email, org in self.cache.contact_search(tok, 10):
             entry = CT.format_entry(name, email)
-            self._rows.append((entry + (("  ·  " + org) if org else ""), entry))
+            self._rows.append((entry, entry))                  # le texte affiché EST l'adresse à insérer : plus de « · société » qui pourrait finir dans le champ
         self.model().setStringList([r[0] for r in self._rows])
         # le filtrage de Qt (contient la saisie) est contourné : les propositions sont déjà filtrées sans accents ni casse, et peuvent venir de la société
         self.setCompletionPrefix("")
@@ -72,8 +72,12 @@ class AddressCompleter(QCompleter):
         if not entry:
             return
         new, cur = self._compose(entry)
-        self.edit.setText(new)
-        self.edit.setCursorPosition(cur)
+
+        def apply():                                      # après la mécanique interne de QCompleter, qui écrit aussi dans le champ : c'est notre texte qui reste
+            self.edit.setText(new)
+            self.edit.setCursorPosition(cur)
+        apply()
+        QTimer.singleShot(0, apply)
         self.popup().hide()
 
     def pathFromIndex(self, index):

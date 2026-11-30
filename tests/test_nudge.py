@@ -39,3 +39,18 @@ def test_search_shows_a_message_once():
     c = mk("3", "inbox", "z@y.fr", 50, thread="c")
     out = dedupe_copies([a, c, b])
     assert [m.id for m in out] == ["2", "3"]
+
+
+def test_clean_recipients():
+    from mintmail.qt.composing import clean_recipients, valid_recipients
+    t = "Assurances AG <a@ag.be>  ·  AG Insurance, "
+    assert clean_recipients(t) == "Assurances AG <a@ag.be>"
+    assert valid_recipients(clean_recipients(t))
+    assert clean_recipients("a@x.fr; b@y.fr,") == "a@x.fr, b@y.fr"
+    assert clean_recipients("") == ""
+
+
+def test_split_addresses_tolerates_trailing_commas():
+    from mintmail.util import split_addresses
+    assert split_addresses("a@x.fr, b@y.fr, ") == ["a@x.fr", "b@y.fr"]
+    assert split_addresses('Jean <a@x.fr>, "Du, X" <b@y.fr>,') == ["a@x.fr", "b@y.fr"]

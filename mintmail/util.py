@@ -139,8 +139,12 @@ def block_remote_content(h):
 
 
 def split_addresses(s):
+    """Adresses d'un champ de destinataires. Les virgules en trop (« a@x.fr, b@y.fr, » après une auto-complétion) sont retirées d'abord :
+    les versions récentes de Python refusent alors TOUTE la chaîne, et l'envoi disait « adresse invalide »."""
     from email.utils import getaddresses
-    return [a for _, a in getaddresses([s or ""]) if a]
+    t = re.sub(r"\s*[,;]\s*(?=[,;]|$)", "", (s or "").replace(";", ","))
+    t = re.sub(r"^[\s,]+", "", t)
+    return [a for _, a in getaddresses([t]) if a]
 
 
 def normalize_subject(s):

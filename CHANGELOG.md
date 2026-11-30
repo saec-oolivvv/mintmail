@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.56.4
+- Rédaction : « adresse invalide » à l'envoi après avoir choisi une proposition d'auto-complétion. Cause : avec deux destinataires ou plus et une virgule finale, les versions récentes de Python refusaient toute la chaîne. Les virgules en trop sont retirées, le champ est remis au propre à l'envoi, et le message d'erreur nomme l'adresse refusée. La proposition affichée est désormais exactement l'adresse insérée (plus de « · société »).
+
 ## 1.56.3
 - « Je lui fais confiance » et « Ce n'est pas du spam » : le choix est gardé pour le message ET pour l'expéditeur ; le message ne redevient plus « suspect » (après une relève, un retour du Spam ou un nouveau message du même expéditeur).
 - Mac : le glissé de suppression / archivage au pavé tactile atteint ses seuils du premier coup (il fallait souvent glisser deux fois).
