@@ -1,6 +1,6 @@
 """Auto-complétion des destinataires (À / Cc / Cci) : cherche à chaque frappe dans le carnet ET dans tous les expéditeurs / destinataires déjà vus,
 par nom, adresse ou société (sans accents ni casse), et ne remplace que l'adresse en cours de saisie (plusieurs destinataires séparés par des virgules)."""
-from PySide6.QtCore import QStringListModel, Qt, QTimer
+from PySide6.QtCore import QModelIndex, QStringListModel, Qt, QTimer
 from PySide6.QtWidgets import QCompleter
 
 from .. import contacts as CT
@@ -23,6 +23,9 @@ class AddressCompleter(QCompleter):
         self._timer.setInterval(120)
         self._timer.timeout.connect(self.refresh)
         edit.textEdited.connect(lambda _t: self._timer.start())
+        # le choix est appliqué ici, sans compter sur la mécanique interne de QCompleter (qui, avec un préfixe vide, laissait parfois le clic sans effet)
+        self.activated[QModelIndex].connect(self._pick)
+        self.popup().clicked.connect(self._pick)
 
     def refresh(self):
         text, pos = self.edit.text(), self.edit.cursorPosition()
@@ -45,11 +48,37 @@ class AddressCompleter(QCompleter):
         else:
             self.popup().hide()
 
-    def pathFromIndex(self, index):
+    def _entry_for(self, index):
         row = index.row()
-        entry = self._rows[row][1] if 0 <= row < len(self._rows) else index.data()
-        new, _cur = CT.apply_choice(self._head + "x" + self._tail, len(self._head) + 1, entry)      # remplace seulement l'adresse en cours, garde les autres
-        return new
+        if 0 <= row < len(self._rows):
+            label = index.data()
+            if label is None or self._rows[row][0] == label:
+                return self._rows[row][1]
+            for lab, ent in self._rows:                  # la vue peut renvoyer une ligne filtrée : on retrouve l'entrée par son texte
+                if lab == label:
+                    return ent
+            return self._rows[row][1]
+        return ""
+
+    def _compose(self, entry):
+        tail = self._tail.lstrip(" ,;")
+        new = self._head + entry + ", " + tail
+        return new, len(self._head + entry + ", ")
+
+    def _pick(self, index):
+        if not isinstance(index, QModelIndex) or not index.isValid():
+            return
+        entry = self._entry_for(index)
+        if not entry:
+            return
+        new, cur = self._compose(entry)
+        self.edit.setText(new)
+        self.edit.setCursorPosition(cur)
+        self.popup().hide()
+
+    def pathFromIndex(self, index):
+        entry = self._entry_for(index)
+        return self._compose(entry)[0] if entry else self.edit.text()
 
     def splitPath(self, path):
         return [""]                                     # préfixe vide : toutes les propositions fournies restent affichées

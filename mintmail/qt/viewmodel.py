@@ -449,6 +449,10 @@ class Engine(OfflineMixin):
             ents = [e for e in self.folder_entries(a["id"]) if e.get("selectable", True) and not (prone and PP.is_virtual(e.get("path") or e["name"]))]
             ents = ents[:PP.plan([a], getattr(self, "push_state", {}))["max_folders"]]
             logical = {e["name"]: dest_of(e) for e in ents}
+            warned = self.__dict__.setdefault("_spam_warned", set())
+            if ents and "spam" not in logical.values() and a["id"] not in warned:
+                warned.add(a["id"])
+                AC.LOG.add(AC.WARN, tr("%s : le serveur ne propose aucun dossier Spam. Sur Gmail : Paramètres → Libellés → Spam → « Afficher dans IMAP », puis relancez MintMail.") % (a.get("email") or a["id"]), a["id"])
             try:
                 be = self.backend(a["id"])
                 status = be.folder_signature(list(logical))
@@ -468,7 +472,11 @@ class Engine(OfflineMixin):
                 try:
                     kn = self.cache.uids(a["id"], lg)
                     msgs, flags, present, _min = be.sync(lg, kn, limit=60, unseen=True)
-                except Exception:
+                except Exception as e:
+                    ew = self.__dict__.setdefault("_folder_err", {})
+                    if ew.get(key) != str(e)[:60]:                               # une seule ligne par erreur : le journal montre pourquoi un dossier (Spam…) reste vide
+                        ew[key] = str(e)[:60]
+                        AC.LOG.add(AC.WARN, tr("%s — dossier %s illisible : %s") % (a.get("email") or a["id"], lg.split(":", 1)[-1], str(e)[:100]), a["id"])
                     continue                                                 # on réessaiera au prochain passage
                 sigs[key] = sig
                 held = _held(self)

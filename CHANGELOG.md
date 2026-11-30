@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.56.2
+- Rédaction : cliquer sur une proposition de l'auto-complétion insère bien l'adresse choisie (le choix est appliqué directement, sans dépendre de la mécanique interne de Qt).
+- Spam absent d'une boîte Gmail : le journal indique maintenant si le serveur ne propose aucun dossier Spam (réglage Gmail « Afficher dans IMAP ») ou si le dossier est illisible, avec la raison.
+
 ## 1.56.1
 - Recherche : un message présent dans plusieurs dossiers (Boîte de réception et « Tous les messages » de Gmail, copie envoyée à soi-même…) n'apparaît plus qu'une fois dans les résultats.
 
