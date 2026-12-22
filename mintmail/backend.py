@@ -251,7 +251,11 @@ def parse_message(raw, account, logical, real_folder, uid, flags):
             private_dir(DATA_DIR / "attachments")
             private_dir(d)
             fname = _safe(fname or tr("pièce jointe") + (mimetypes.guess_extension(part.get_content_type()) or ""))
-            path = d / fname
+            path, n = d / fname, 2
+            while any(x["path"] == str(path) for x in atts):         # deux pièces jointes du même nom : la seconde n'écrase plus la première
+                stem, dot, ext = fname.rpartition(".")
+                fname = ("%s (%d).%s" % (stem, n, ext)) if dot and stem else "%s (%d)" % (fname, n)
+                path, n = d / fname, n + 1
             try:
                 write_private(path, data)                                    # 0600 : lisible par vous seul
                 atts.append({"filename": fname, "path": str(path), "size": len(data),
@@ -326,6 +330,28 @@ def build_imap_search(text):
     if utf8[0]:
         args = ["CHARSET", "UTF-8"] + args
     return args or ["ALL"]
+
+
+def _search_uids(imap, crit):
+    """UID SEARCH. Un texte non ASCII (accents) part en littéral IMAP {n} : imaplib l'envoyait en octets bruts, refusés par de nombreux serveurs.
+    imaplib n'accepte qu'un littéral, en dernier argument : une recherche par terme accentué, puis l'intersection des résultats."""
+    base, wide = [], []
+    for i, a in enumerate(crit):
+        if isinstance(a, bytes):
+            wide.append((base.pop(), a))                   # (critère, texte) : le critère précède toujours son texte
+        else:
+            base.append(a)
+    if not wide:
+        typ, data = imap.uid("SEARCH", *base)
+        return [int(x) for x in data[0].split()] if typ == "OK" and data and data[0] else []
+    base = [a for a in base if a not in ("CHARSET", "UTF-8")]
+    found = None
+    for key, text in wide:
+        imap.literal = text
+        typ, data = imap.uid("SEARCH", "CHARSET", "UTF-8", *(base + [key]))
+        got = {int(x) for x in data[0].split()} if typ == "OK" and data and data[0] else set()
+        found = got if found is None else found & got
+    return sorted(found or ())
 
 
 PIN_KEYWORD = "$MintMailPinned"          # mot-clé IMAP (insensible à la casse) : l'épingle est enregistrée SUR LA BOÎTE, comme le favori (\Flagged)
@@ -760,8 +786,7 @@ class IMAPBackend:
                 if not real:
                     continue
                 self._select(conn, real, readonly=True)
-                typ, data = imap.uid("SEARCH", *crit)
-                uids = [int(x) for x in data[0].split()] if data and data[0] else []
+                uids = _search_uids(imap, crit)
                 known = known_by_folder.get(logical, set())
                 new = [u for u in reversed(uids) if u not in known][:limit]
                 for chunk in _chunks(new, 10):
@@ -800,10 +825,12 @@ class IMAPBackend:
             for real, uids in by.items():
                 self._select(conn, real)
                 ids = ",".join(str(u) for u in uids)
-                if seen is not None:
-                    conn.imap.uid("STORE", ids, "+FLAGS" if seen else "-FLAGS", "(\\Seen)")
+                if seen is not None:                          # « lu » refusé (dossier partagé en lecture seule…) : noté au journal, sans alerte à chaque ouverture
+                    r = conn.imap.uid("STORE", ids, "+FLAGS" if seen else "-FLAGS", "(\\Seen)")
+                    if isinstance(r, tuple) and r and r[0] != "OK":
+                        AC.LOG.add(AC.WARN, tr("Marquage lu / non lu refusé par le serveur (dossier %s)") % real, self.acc.get("id", ""))
                 if flagged is not None:
-                    conn.imap.uid("STORE", ids, "+FLAGS" if flagged else "-FLAGS", "(\\Flagged)")
+                    _ok(conn.imap.uid("STORE", ids, "+FLAGS" if flagged else "-FLAGS", "(\\Flagged)"), tr("Marquage refusé par le serveur"))
                 if pinned is not None:
                     gm = _has_gm(conn.imap)
                     self._gm_seen = gm
@@ -1071,8 +1098,11 @@ class IMAPBackend:
         for path in out.attachments:
             ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
             mt, st = ctype.split("/", 1)
-            with open(path, "rb") as f:
-                em.add_attachment(f.read(), maintype=mt, subtype=st, filename=os.path.basename(path))
+            try:
+                with open(path, "rb") as f:
+                    em.add_attachment(f.read(), maintype=mt, subtype=st, filename=os.path.basename(path))
+            except OSError as e:
+                raise BackendError(tr("Pièce jointe illisible (%s) : %s") % (os.path.basename(path), e.strerror or e))     # rien n'est envoyé sans elle
         rcpt = split_addresses(out.to) + split_addresses(out.cc) + split_addresses(out.bcc)
         if not rcpt:
             raise BackendError(tr("Aucun destinataire valide."))
@@ -1088,22 +1118,35 @@ class IMAPBackend:
         try:
             s = self._smtp()
             if raw is not None:
-                s.sendmail(from_email, rcpt, raw)
+                refused = s.sendmail(from_email, rcpt, raw)
             else:
-                s.send_message(em, from_addr=from_email, to_addrs=rcpt)
+                refused = s.send_message(em, from_addr=from_email, to_addrs=rcpt)
             s.quit()
+            if refused:                                       # une partie des destinataires refusée : le serveur ne lève rien, il faut le dire
+                AC.LOG.add(AC.ERR, tr("Message envoyé, mais refusé par le serveur pour : %s") % ", ".join(sorted(refused))[:200], a.get("id", ""))
         except (smtplib.SMTPAuthenticationError, smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as e:
             raise BackendError(tr("Envoi impossible : %s") % e)                       # refus définitif : inutile de réessayer
         except oauth.OAuthError as e:
             raise BackendError(tr("Envoi impossible : %s") % e, retryable=getattr(e, "retryable", False))
         except (OSError, smtplib.SMTPException) as e:
             raise BackendError(tr("Envoi impossible : %s") % e, retryable=True)       # réseau : conservé et rejoué plus tard
-        if "gmail" not in a.get("imap_host", ""):
+        if "gmail" not in a.get("imap_host", ""):                # Gmail range toujours la copie lui-même
             try:
                 imap = self._connect()
                 sent = self._folders(imap).get("sent")
                 if sent:
-                    imap.append(_q(sent), "\\Seen", imaplib.Time2Internaldate(time.time()), raw if raw is not None else em.as_bytes())
+                    mid = str(em.get("Message-ID", "") or "")
+                    present = False
+                    if re.fullmatch(r"<[^<>\s\"]{1,250}>", mid):  # Outlook, Office 365, certains hébergeurs rangent déjà la copie : pas de doublon
+                        try:
+                            imap.select(_q(sent), readonly=True)
+                            typ, d = imap.uid("SEARCH", None, "HEADER", "MESSAGE-ID", _q(mid))
+                            present = typ == "OK" and bool(d and d[0] and d[0].split())
+                        except imaplib.IMAP4.error:
+                            present = False
+                    if not present:
+                        _ok(imap.append(_q(sent), "\\Seen", imaplib.Time2Internaldate(time.time()), raw if raw is not None else em.as_bytes()),
+                            tr("Copie refusée par le serveur"))
                 imap.logout()
             except Exception as e:                       # le message EST parti : on prévient seulement que la copie manque dans « Envoyés »
                 AC.LOG.add(AC.WARN, tr("Message envoyé, mais sa copie n'a pas pu être rangée dans « Envoyés » : %s") % str(e)[:80], a.get("id", ""))

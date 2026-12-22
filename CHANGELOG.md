@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.56.6
+- Envois différés : un gros message sur une connexion lente n'est plus jamais envoyé deux fois.
+- Envoi refusé pendant que MintMail était fermé : le message n'est plus perdu, il est rouvert dans le rédacteur au lancement suivant.
+- Message rouvert après un échec d'envoi ou une annulation : Cc, Cci et fil de réponse conservés.
+- Envoi : les destinataires refusés par le serveur sont signalés ; une pièce jointe introuvable bloque l'envoi avec un message clair.
+- Copie dans « Envoyés » : rangée seulement si le serveur ne l'a pas déjà fait (plus de doublon chez Outlook et Office 365).
+- Marquer favori : un refus du serveur est signalé (l'état revenait sans explication).
+- Recherche sur le serveur avec accents : fonctionne sur tous les serveurs (le texte accentué était refusé par beaucoup d'entre eux).
+- Deux pièces jointes du même nom ne s'écrasent plus.
+- Un message en cours de déplacement ne prend plus l'état lu ou favori d'un autre message.
+- Synchronisation entre PC : les grosses synchronisations n'échouent plus en silence (calcul du chiffrement beaucoup plus rapide).
+
 ## 1.56.5
 - Suppression : un message supprimé disparaît du premier coup et ne revient plus. Causes corrigées : sous Linux Mint (Python 3.12), MintMail ne voyait pas que le serveur sait déplacer et effacer de façon ciblée (capacités relues après la connexion) ; un message marqué « supprimé » mais pas encore effacé réapparaissait à la relève suivante ; une même action pouvait partir deux fois (relève automatique et geste simultanés), le second envoi était annoncé « refusé » puis le message restauré.
 - Supprimer définitivement depuis la Corbeille juste après y avoir envoyé un message atteint bien la copie arrivée dans la Corbeille.

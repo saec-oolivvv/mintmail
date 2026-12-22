@@ -53,7 +53,7 @@ def test_due_messages_are_sent_once_and_future_ones_wait():
     assert "Réservé" not in FakeBE.sent and cache.outbox_count() == 2
 
 
-def test_network_errors_are_retried_and_refusals_are_dropped_with_a_notification():
+def test_network_errors_are_retried_and_refusals_are_kept_with_a_notification():
     cfg, cache = setup("s2")
     cache.outbox_add("a", time.time() - 5, Outgoing(account="acc12345", to="p@y.be", subject="Réseau", html="x"))
     FakeBE.fail = B.BackendError("Envoi impossible : réseau", retryable=True)
@@ -62,7 +62,9 @@ def test_network_errors_are_retried_and_refusals_are_dropped_with_a_notification
     cache.outbox_reschedule("a", time.time() - 1)
     FakeBE.fail = B.BackendError("Envoi impossible : adresse refusée")
     code, notes = run(cfg, cache)
-    assert cache.outbox_count() == 0 and any(n[0] == "notify-send" for n in notes)                    # l'utilisateur est prévenu
+    assert [o.subject for _i, o in cache.outbox_parked()] == ["Réseau"] and any(n[0] == "notify-send" for n in notes)   # prévenu ; le texte est GARDÉ (rouvert au lancement suivant)
+    assert cache.outbox_due() == []                                                                    # jamais renvoyé tout seul
+    cache.outbox_remove("a")
     cache.outbox_add("z", time.time() - 1, Outgoing(account="supprime", to="p@y.be", subject="Orphelin", html="x"))
     FakeBE.fail = None
     run(cfg, cache)

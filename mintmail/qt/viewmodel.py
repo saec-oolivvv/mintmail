@@ -166,6 +166,16 @@ def dest_of(entry) -> str:
     return entry["special"] if entry.get("special") in LOGICAL else "f:" + entry["name"]
 
 
+def _known(eng, account, folder):
+    """{uid: id} des messages connus de ce dossier, SANS ceux déplacés ici à l'instant : un message envoyé vers la Corbeille garde encore l'UID de
+    son dossier d'origine ; mêlé aux UID de la Corbeille, il prenait l'état lu / favori d'un autre message et masquait une copie de même numéro."""
+    held = _held(eng)
+    try:
+        return eng.cache.uids(account, folder, exclude=held)
+    except TypeError:                                              # cache sans ce paramètre (tests, anciens appels) : filtre après coup
+        return {u: i for u, i in eng.cache.uids(account, folder).items() if i not in held}
+
+
 def _held(eng):
     """Messages à ne pas recréer depuis une réponse du serveur (moteurs de test sans suivi : seulement les actions en attente)."""
     f = getattr(eng, "held_ids", None)
@@ -290,7 +300,7 @@ class Engine(OfflineMixin):
             n_new = n_gone = n_held = 0
             for f in folders:
                 try:
-                    kn = self.cache.uids(a["id"], f)
+                    kn = _known(self, a["id"], f)
                     msgs, flags, present, minuid = be.sync(f, kn, limit=limit)
                 except Exception as e:
                     errors.append("%s : %s" % (who, e))
@@ -472,7 +482,7 @@ class Engine(OfflineMixin):
                     continue
                 budget -= 1
                 try:
-                    kn = self.cache.uids(a["id"], lg)
+                    kn = _known(self, a["id"], lg)
                     msgs, flags, present, _min = be.sync(lg, kn, limit=60, unseen=True)
                 except Exception as e:
                     ew = self.__dict__.setdefault("_folder_err", {})
@@ -678,6 +688,10 @@ class Engine(OfflineMixin):
         """Envoie les messages dont l'heure est venue (à appeler hors du fil de l'interface). Retourne [(état, message, erreur)] avec
         état « sent », « retry » (hors ligne : conservé, nouvel essai dans 1 min) ou « failed »."""
         events = []
+        for oid, out in self.cache.outbox_parked():          # refusés pendant que MintMail était fermé : rouverts dans le rédacteur, rien n'est renvoyé seul
+            if self.cache.outbox_claim(oid):
+                self.cache.outbox_remove(oid)
+                events.append(("failed", out, Exception(tr("envoi refusé pendant que MintMail était fermé"))))
         for oid, out in self.cache.outbox_due():
             if not self.cache.outbox_claim(oid):
                 continue                    # pris par l'envoi différé en tâche de fond (minuterie) : pas de double envoi

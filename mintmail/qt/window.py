@@ -1969,12 +1969,12 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.undo_btn.hide()
         out = self.engine.undo_send(oid) if oid else None
         if out is not None:
-            self.compose(account_id=out.account, to=out.to, cc=out.cc, subject=out.subject, body_html=out.html, raw=True,
+            self.compose(account_id=out.account, to=out.to, cc=out.cc, bcc=out.bcc, subject=out.subject, body_html=out.html, raw=True,
                          in_reply_to=out.in_reply_to, references=out.references, attachments=out.attachments)
             self.status.setText("")
 
     def process_outbox(self):
-        if self._sending or not self.cache.outbox_due():
+        if self._sending or not (self.cache.outbox_due() or self.cache.outbox_parked()):
             return
         self._sending = True
         self._background(self.engine.process_outbox, "outbox")
@@ -2371,8 +2371,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
                     self.status.setText(tr("Hors ligne : message conservé, nouvel essai automatique."))
                 else:
                     self.status.setText(tr("Échec de l'envoi : %s") % str(e)[:90])
-                    self.compose(account_id=out.account, to=out.to, cc=out.cc, subject=out.subject, body_html=out.html, raw=True,
-                                 attachments=out.attachments)
+                    self.compose(account_id=out.account, to=out.to, cc=out.cc, bcc=out.bcc, subject=out.subject, body_html=out.html, raw=True,
+                                 in_reply_to=out.in_reply_to, references=out.references, attachments=out.attachments)
             if err:
                 self.status.setText("⚠ " + str(err)[:120])
             self.reload()

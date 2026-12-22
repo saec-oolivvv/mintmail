@@ -240,11 +240,12 @@ def send_due() -> int:
             if is_retryable(e) and cache.outbox_tries(oid) < 10:
                 cache.outbox_reschedule(oid, time.time() + 120)           # réseau absent : on réessaie plus tard
             else:
-                cache.outbox_remove(oid)
+                from .store import FAILED_PARKING
+                cache.outbox_reschedule(oid, FAILED_PARKING)                 # conservé dans la boîte d'envoi (jamais renvoyé seul) : le texte n'est pas perdu
                 failed += 1
                 log("Envoi différé abandonné (%s) : %s" % (out.subject[:40], e))
                 from . import sysdeps
-                sysdeps.notify(tr("MintMail : envoi impossible"), "%s — %s" % (out.subject[:50], str(e)[:120]))
+                sysdeps.notify(tr("MintMail : envoi impossible"), "%s — %s" % (out.subject[:50], str(e)[:120]) + "\n" + tr("Le message est gardé dans la boîte d'envoi."))
     print(tr("Envois différés : %d envoyé(s), %d abandonné(s).") % (sent, failed))
     return 0
 

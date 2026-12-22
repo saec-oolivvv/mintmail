@@ -872,6 +872,9 @@
  "Conversation · %d autre%s message%s": [
   "reader.py"
  ],
+ "Copie refusée par le serveur": [
+  "backend.py"
+ ],
  "Copier l'adresse ": [
   "window.py"
  ],
@@ -1576,6 +1579,9 @@
  "Le fournisseur n'a pas renvoyé de jeton durable (réessayez ; Google : consentement requis).": [
   "settings_more.py"
  ],
+ "Le message est gardé dans la boîte d'envoi.": [
+  "entry.py"
+ ],
  "Le nom ne peut pas contenir « %s »": [
   "folders.py"
  ],
@@ -1647,6 +1653,9 @@
  "Lundi prochain à 8 h": [
   "compose.py"
  ],
+ "Marquage lu / non lu refusé par le serveur (dossier %s)": [
+  "backend.py"
+ ],
  "Marquer comme %s": [
   "listing.py"
  ],
@@ -1693,6 +1702,9 @@
  ],
  "Message envoyé ✔": [
   "window.py"
+ ],
+ "Message envoyé, mais refusé par le serveur pour : %s": [
+  "backend.py"
  ],
  "Message envoyé, mais sa copie n'a pas pu être rangée dans « Envoyés » : %s": [
   "backend.py"
@@ -2034,6 +2046,9 @@
  ],
  "Phosphore": [
   "style.py"
+ ],
+ "Pièce jointe illisible (%s) : %s": [
+  "backend.py"
  ],
  "Pièces jointes": [
   "window.py"
@@ -2903,6 +2918,9 @@
  ],
  "entrée de menu locale": [
   "entry.py"
+ ],
+ "envoi refusé pendant que MintMail était fermé": [
+  "viewmodel.py"
  ],
  "erreur %d": [
   "oauth.py"

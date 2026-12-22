@@ -76,11 +76,9 @@ class SecureChannel:
 
     @staticmethod
     def _stream(key: bytes, seq: int, n: int) -> bytes:
-        out, i = [], 0
-        while sum(map(len, out)) < n:
-            out.append(hmac.new(key, seq.to_bytes(8, "big") + i.to_bytes(4, "big"), hashlib.sha256).digest())
-            i += 1
-        return b"".join(out)[:n]
+        # nombre de blocs calculé une fois (la somme recalculée à chaque bloc rendait les grosses trames quadratiques) ; flux inchangé octet pour octet
+        prefix = seq.to_bytes(8, "big")
+        return b"".join(hmac.new(key, prefix + i.to_bytes(4, "big"), hashlib.sha256).digest() for i in range(-(-n // 32)))[:n]
 
     def _tag(self, key: bytes, seq: int, hdr: bytes, ct: bytes) -> bytes:
         return hmac.new(key, seq.to_bytes(8, "big") + hdr + ct, hashlib.sha256).digest()

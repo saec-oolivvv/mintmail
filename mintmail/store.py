@@ -342,6 +342,9 @@ def dedupe_copies(msgs):
     return [best[x] if isinstance(x, tuple) else x for x in order]
 
 
+FAILED_PARKING = 4102444800.0      # 01/01/2100 : « date d'envoi » d'un message refusé, gardé sans jamais repartir tout seul
+
+
 class Cache:
     """Cache SQLite. La liste lit des « méta » légères (sans corps) ; les corps sont chargés à l'ouverture.
     Les indicateurs (dossier, lu, favori…) vivent dans des colonnes : une mise à jour = un UPDATE."""
@@ -541,6 +544,8 @@ class Cache:
 
     def clear_all(self):
         with self.lock:
+            if self.fts:
+                self.db.execute("DELETE FROM msg_fts")
             self.db.execute("DELETE FROM messages")
             self.db.commit()
 
@@ -552,16 +557,22 @@ class Cache:
         with self.lock:
             for i in range(0, len(ids), 500):
                 chunk = ids[i:i + 500]
+                if self.fts:                                   # index de recherche : pas d'entrées orphelines
+                    self.db.execute("DELETE FROM msg_fts WHERE rowid IN (SELECT rowid FROM messages WHERE id IN (%s))" % ",".join("?" * len(chunk)), chunk)
                 self.db.execute("DELETE FROM messages WHERE id IN (%s)" % ",".join("?" * len(chunk)), chunk)
             self.db.commit()
 
     def delete_folder(self, account, folder):
         with self.lock:
+            if self.fts:
+                self.db.execute("DELETE FROM msg_fts WHERE rowid IN (SELECT rowid FROM messages WHERE account=? AND folder=?)", (account, folder))
             self.db.execute("DELETE FROM messages WHERE account=? AND folder=?", (account, folder))
             self.db.commit()
 
     def delete_account(self, account):
         with self.lock:
+            if self.fts:
+                self.db.execute("DELETE FROM msg_fts WHERE rowid IN (SELECT rowid FROM messages WHERE account=?)", (account,))
             self.db.execute("DELETE FROM messages WHERE account=?", (account,))
             self.db.commit()
 
@@ -570,12 +581,13 @@ class Cache:
         with self.lock:
             return {(a, f) for a, f in self.db.execute("SELECT DISTINCT account, folder FROM messages WHERE unread=1").fetchall()}
 
-    def uids(self, account, folder):
+    def uids(self, account, folder, exclude=()):
+        """{uid: id} d'un dossier. `exclude` : identifiants à écarter AVANT de construire la table (deux messages de même UID ne s'écrasent plus)."""
         with self.lock:
             rows = self.db.execute(
                 "SELECT uid, id FROM messages WHERE account=? AND folder=? AND uid>0",
                 (account, folder)).fetchall()
-        return {u: i for u, i in rows}
+        return {u: i for u, i in rows if i not in exclude}
 
     def _light_rows(self, sql, args):
         with self.lock:
@@ -1004,11 +1016,17 @@ class Cache:
 
     def outbox_due(self):
         with self.lock:
-            rows = self.db.execute("SELECT id, data FROM outbox WHERE send_at<=?",
-                                   (time.time(),)).fetchall()
+            rows = self.db.execute("SELECT id, data FROM outbox WHERE send_at<=? AND send_at<?",
+                                   (time.time(), FAILED_PARKING)).fetchall()
         return [(i, Outgoing.from_dict(json.loads(d))) for i, d in rows]
 
-    def outbox_claim(self, oid, ttl=180):
+    def outbox_parked(self):
+        """Envois refusés pendant que MintMail était fermé (minuterie de fond) : gardés ici, rouverts dans le rédacteur au lancement suivant."""
+        with self.lock:
+            rows = self.db.execute("SELECT id, data FROM outbox WHERE send_at>=?", (FAILED_PARKING,)).fetchall()
+        return [(i, Outgoing.from_dict(json.loads(d))) for i, d in rows]
+
+    def outbox_claim(self, oid, ttl=1800):
         """Réserve un envoi (atomique entre processus) : évite qu'il parte deux fois (interface + minuterie)."""
         now = time.time()
         with self.lock:

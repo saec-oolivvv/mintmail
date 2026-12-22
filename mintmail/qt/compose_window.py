@@ -44,7 +44,7 @@ def _warm_contacts(cache):
 
 class ComposeWindow(QMainWindow):
     def __init__(self, main, account_id=None, to="", cc="", subject="", body_html="", quote_html="", in_reply_to="", references="",
-                 attachments=None, draft_id=None, raw=False, ai_suggested_text=""):
+                 attachments=None, draft_id=None, raw=False, ai_suggested_text="", bcc=""):
         super().__init__(main)
         self.main, self.engine = main, main.engine
         self.accounts = self.engine.accounts()
@@ -129,7 +129,7 @@ class ComposeWindow(QMainWindow):
             self.from_box.addItem(label, key)
         i = self.from_box.findData(account_id)
         self.from_box.setCurrentIndex(i if i >= 0 else 0)
-        self.to, self.cc, self.bcc, self.subject = QLineEdit(to), QLineEdit(cc), QLineEdit(), QLineEdit(subject)
+        self.to, self.cc, self.bcc, self.subject = QLineEdit(to), QLineEdit(cc), QLineEdit(bcc), QLineEdit(subject)
         self.subject.setObjectName("subjectedit")
         self.to.setPlaceholderText(tr("Destinataires"))
         self.subject.setPlaceholderText(tr("Objet"))
@@ -184,6 +184,8 @@ class ComposeWindow(QMainWindow):
         hl.addWidget(row(tr("Objet"), self.subject))
         if cc:
             self._show_cc("cc")
+        if bcc:                                               # message rouvert après un échec d'envoi : les destinataires cachés sont gardés
+            self._show_cc("bcc")
 
         # -- barre de mise en forme (au-dessus du texte)
         fmt = QWidget()
