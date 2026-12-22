@@ -35,10 +35,11 @@ def create(config_dir, data_dir, dest=None, version="", with_cache=True) -> Path
     """Crée une sauvegarde .zip et retourne son chemin."""
     config_dir, data_dir = Path(config_dir), Path(data_dir)
     dest = Path(dest) if dest else default_dir(data_dir) / ("mintmail-backup-%s.zip" % _stamp())
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = dest.with_suffix(".tmp")
     names = []
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)    # privé DÈS la création : le zip contient tout votre courrier
+    with os.fdopen(fd, "wb") as raw, zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as z:
         cfg = config_dir / "config.json"
         if cfg.exists():
             z.write(cfg, "config.json")
@@ -79,8 +80,53 @@ def inspect(path) -> dict:
     return man
 
 
+PENDING = "restore-pending.zip"
+
+
+def schedule_restore(path, config_dir, data_dir, version="") -> dict:
+    """Restauration demandée depuis MintMail OUVERT : la base et les réglages sont en cours d'utilisation (les remplacer maintenant
+    corromprait la base, et les réglages en mémoire réécriraient l'ancien fichier). L'état actuel est sauvegardé tout de suite, la
+    sauvegarde choisie est mise de côté, et `apply_pending` l'installe au lancement suivant, avant l'ouverture de la base."""
+    man = inspect(path)
+    config_dir, data_dir = Path(config_dir), Path(data_dir)
+    safety = create(config_dir, data_dir, default_dir(data_dir) / ("before-restore-%s.zip" % _stamp()), version)
+    target = data_dir / PENDING
+    tmp = target.with_name(PENDING + ".part")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as out, open(path, "rb") as src:
+        while True:
+            chunk = src.read(1 << 20)
+            if not chunk:
+                break
+            out.write(chunk)
+    os.replace(tmp, target)
+    return {"safety": safety, "date": man.get("date", "")}
+
+
+def apply_pending(config_dir, data_dir, version=""):
+    """Au lancement (AVANT d'ouvrir la base et les réglages) : installe une restauration demandée à la session précédente.
+    Retourne le résumé, {"error": …} si la sauvegarde mise de côté est illisible (elle est alors écartée, jamais réessayée en boucle), ou None."""
+    p = Path(data_dir) / PENDING
+    if not p.exists():
+        return None
+    try:
+        res = restore(p, config_dir, data_dir, version)
+    except (OSError, ValueError) as e:
+        try:
+            os.replace(p, p.with_name(PENDING + ".bad-" + _stamp()))
+        except OSError:
+            pass
+        return {"error": str(e)}
+    try:
+        p.unlink()
+    except OSError:
+        pass
+    return res
+
+
 def restore(path, config_dir, data_dir, version="") -> dict:
-    """Restaure une sauvegarde. Avant d'écraser quoi que ce soit, l'état actuel est sauvegardé (restauration annulable)."""
+    """Restaure une sauvegarde (MintMail fermé : ligne de commande, ou lancement via apply_pending). Avant d'écraser quoi que ce soit,
+    l'état actuel est sauvegardé (restauration annulable)."""
     man = inspect(path)
     config_dir, data_dir = Path(config_dir), Path(data_dir)
     safety = create(config_dir, data_dir, default_dir(data_dir) / ("before-restore-%s.zip" % _stamp()), version)

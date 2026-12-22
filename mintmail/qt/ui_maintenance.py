@@ -46,11 +46,11 @@ def maintenance_tab(win):
         if QMessageBox.question(win, APP_NAME, tr("Restaurer la sauvegarde du %s ? L'état actuel est d'abord sauvegardé, puis MintMail doit être relancé.") % (man.get("date") or "?")) != QMessageBox.Yes:
             return
         try:
-            res = BK.restore(path, CONFIG_DIR, DATA_DIR, __version__)
+            res = BK.schedule_restore(path, CONFIG_DIR, DATA_DIR, __version__)
         except (OSError, ValueError) as e:
             QMessageBox.warning(win, APP_NAME, tr("La restauration a échoué : %s") % e)
             return
-        QMessageBox.information(win, APP_NAME, tr("Restauration terminée. L'état précédent est gardé dans : %s\n\nFermez puis relancez MintMail.") % res["safety"])
+        QMessageBox.information(win, APP_NAME, tr("La sauvegarde sera installée au prochain lancement de MintMail. L'état actuel est gardé dans : %s\n\nFermez puis relancez MintMail.") % res["safety"])
         refresh()
 
     b1, b2 = QPushButton(tr("Créer une sauvegarde…")), QPushButton(tr("Restaurer une sauvegarde…"))

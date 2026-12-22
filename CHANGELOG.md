@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.56.7
+- Restaurer une sauvegarde depuis MintMail ouvert : la sauvegarde est installée au lancement suivant, avant l'ouverture de la base (la remplacer pendant l'utilisation pouvait l'abîmer, et les réglages de la session écrasaient ensuite la restauration).
+- Le fichier de sauvegarde (qui contient tout votre courrier) est privé dès sa création.
+- Envoi : quand le serveur refuse une partie des destinataires, la barre d'état le dit (plus seulement le journal).
+- « Je lui fais confiance » : si le choix ne peut pas être enregistré, le journal le signale.
+
 ## 1.56.6
 - Envois différés : un gros message sur une connexion lente n'est plus jamais envoyé deux fois.
 - Envoi refusé pendant que MintMail était fermé : le message n'est plus perdu, il est rouvert dans le rédacteur au lancement suivant.

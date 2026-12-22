@@ -1564,6 +1564,9 @@
  "La mise à jour a échoué": [
   "updates_ui.py"
  ],
+ "La sauvegarde sera installée au prochain lancement de MintMail. L'état actuel est gardé dans : %s\n\nFermez puis relancez MintMail.": [
+  "ui_maintenance.py"
+ ],
  "La version publiée ne contient pas le paquet attendu.": [
   "update_text.py"
  ],
@@ -1575,6 +1578,9 @@
  ],
  "Langue enregistrée : redémarrez MintMail pour l'appliquer.": [
   "settings.py"
+ ],
+ "Le choix « Je lui fais confiance » n'a pas pu être enregistré : %s": [
+  "window.py"
  ],
  "Le fournisseur n'a pas renvoyé de jeton durable (réessayez ; Google : consentement requis).": [
   "settings_more.py"
@@ -1701,6 +1707,9 @@
   "ai_engine.py"
  ],
  "Message envoyé ✔": [
+  "window.py"
+ ],
+ "Message envoyé, mais %s": [
   "window.py"
  ],
  "Message envoyé, mais refusé par le serveur pour : %s": [
@@ -2395,6 +2404,9 @@
  "Sans titre": [
   "settings_extra.py"
  ],
+ "Sauvegarde du %s restaurée.": [
+  "window.py"
+ ],
  "Se désabonner de %s ?": [
   "extras.py"
  ],
@@ -3068,6 +3080,9 @@
  ],
  "refusé : %s": [
   "oauth.py"
+ ],
+ "refusé pour : %s": [
+  "viewmodel.py"
  ],
  "relance dans %d j": [
   "extras.py"

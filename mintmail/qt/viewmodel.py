@@ -697,6 +697,7 @@ class Engine(OfflineMixin):
                 continue                    # pris par l'envoi différé en tâche de fond (minuterie) : pas de double envoi
             try:
                 be = self.backend(out.account)
+                be.last_refused = []
                 be.send(out)
             except Exception as e:
                 if is_retryable(e) and self.cache.outbox_tries(oid) < 10:
@@ -718,7 +719,8 @@ class Engine(OfflineMixin):
                                           date=time.time(), snippet=t[:150], text=t, html=out.html, unread=False))
             else:
                 self.sync(folders=("sent",))
-            events.append(("sent", out, None))
+            refused = getattr(be, "last_refused", None) or []
+            events.append(("sent", out, Exception(tr("refusé pour : %s") % ", ".join(refused)[:150]) if refused else None))
         return events
 
     def snooze(self, msgs, ts):

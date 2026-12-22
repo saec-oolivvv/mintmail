@@ -380,3 +380,37 @@ def test_p2p_stream_is_unchanged_byte_for_byte():
     t = time.time()
     SecureChannel._stream(b"k" * 32, 0, 3_000_000)
     assert time.time() - t < 5                                       # plus de temps quadratique sur les grosses trames
+
+
+def test_partially_refused_send_reaches_the_status_bar():
+    from mintmail.models import Outgoing
+    eng, cache = _engine()
+
+    class BE:
+        demo = False
+
+        def send(self, out):
+            self.last_refused = ["bad@x.be"]
+    be = BE()
+    eng.backend = lambda aid: be
+    eng.sync = lambda **k: (0, [])
+    cache.outbox_add("p1", time.time() - 1, Outgoing(account="acc", to="ok@x.be, bad@x.be", subject="s", html="x"))
+    (kind, _o, e), = eng.process_outbox()
+    assert kind == "sent" and "bad@x.be" in str(e)
+
+
+def test_restore_from_running_app_is_applied_at_next_start():
+    import json as J, stat
+    from mintmail import backup as BK
+    root = tempfile.mkdtemp()
+    cfgd, datad = os.path.join(root, "c"), os.path.join(root, "d")
+    os.makedirs(cfgd); os.makedirs(datad)
+    open(os.path.join(cfgd, "config.json"), "w").write(J.dumps({"v": "ancien"}))
+    z = BK.create(cfgd, datad, os.path.join(root, "b.zip"))
+    assert stat.S_IMODE(os.stat(z).st_mode) == 0o600
+    open(os.path.join(cfgd, "config.json"), "w").write(J.dumps({"v": "courant"}))
+    BK.schedule_restore(z, cfgd, datad)
+    assert J.load(open(os.path.join(cfgd, "config.json")))["v"] == "courant"      # rien n'est touché pendant que MintMail tourne
+    res = BK.apply_pending(cfgd, datad)                                              # lancement suivant
+    assert res and not res.get("error") and J.load(open(os.path.join(cfgd, "config.json")))["v"] == "ancien"
+    assert BK.apply_pending(cfgd, datad) is None                                     # appliquée une seule fois

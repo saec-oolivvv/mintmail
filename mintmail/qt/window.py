@@ -2304,8 +2304,9 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
                     ts.append(em)
                     self.config["trusted_senders"] = ts
                     self.config.save()
-        except Exception:
-            pass
+        except Exception as e:                                       # choix non enregistré : dit au lieu de reposer la question sans raison
+            from .. import activity as AC
+            AC.LOG.add(AC.WARN, tr("Le choix « Je lui fais confiance » n'a pas pu être enregistré : %s") % str(e)[:80], msg.account)
 
     def _fill_images_menu(self, msg):
         m = self.images_menu
@@ -2363,7 +2364,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
             self._sending = False
             for kind, out, e in (res or []):
                 if kind == "sent":
-                    self.status.setText(tr("Message envoyé ✔"))
+                    self.status.setText(tr("Message envoyé ✔") if e is None else "⚠ " + tr("Message envoyé, mais %s") % str(e))
                     if self.config.get("sound_send", True):
                         from .. import sysdeps
                         sysdeps.play("sent")
@@ -2458,6 +2459,7 @@ def run(argv=None):
     app.setWindowIcon(AI.load())
     from .. import backup as BK
     from ..store import CONFIG_DIR
+    restored = BK.apply_pending(CONFIG_DIR, DATA_DIR, __version__)   # restauration demandée à la session précédente : AVANT d'ouvrir base et réglages
     failures = BK.note_start(DATA_DIR)                     # démarrages précédents jamais arrivés « au calme » (3 de suite → mode sans échec)
     safe = "--safe-mode" in (argv if argv is not None else sys.argv) or BK.should_start_safe(failures)
     fixed = BK.repair(CONFIG_DIR, DATA_DIR) if safe or failures else []     # base ou configuration illisible : mise de côté, jamais supprimée
@@ -2468,6 +2470,9 @@ def run(argv=None):
     win.show()
     if safe or fixed:
         QTimer.singleShot(600, lambda: QMessageBox.information(win, tr("Mode sans échec"), BK.safe_message(safe, fixed)))
+    if restored:
+        QTimer.singleShot(700, lambda: (QMessageBox.warning(win, APP_NAME, tr("La restauration a échoué : %s") % restored["error"]) if restored.get("error")
+                                        else QMessageBox.information(win, APP_NAME, tr("Sauvegarde du %s restaurée.") % (restored.get("date") or "?"))))
     QTimer.singleShot(0, lambda: QD.end_start(QD.start_marker(str(DATA_DIR))))       # la fenêtre est arrivée jusqu'à l'écran : le démarrage a réussi
     QTimer.singleShot(8000, lambda: BK.note_ok(DATA_DIR))  # …et tient plus de 8 s : le compteur de démarrages ratés repart à zéro
     app.aboutToQuit.connect(lambda: _force_exit_soon(win))

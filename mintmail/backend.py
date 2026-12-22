@@ -1124,6 +1124,7 @@ class IMAPBackend:
             s.quit()
             if refused:                                       # une partie des destinataires refusée : le serveur ne lève rien, il faut le dire
                 AC.LOG.add(AC.ERR, tr("Message envoyé, mais refusé par le serveur pour : %s") % ", ".join(sorted(refused))[:200], a.get("id", ""))
+            self.last_refused = sorted(refused or ())         # lu par la file d'envoi pour l'afficher dans la barre d'état
         except (smtplib.SMTPAuthenticationError, smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as e:
             raise BackendError(tr("Envoi impossible : %s") % e)                       # refus définitif : inutile de réessayer
         except oauth.OAuthError as e:
