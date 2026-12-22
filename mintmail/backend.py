@@ -43,8 +43,9 @@ SPECIAL = {"\\sent": "sent", "\\drafts": "drafts", "\\trash": "trash",
 GUESS = {
     "sent": ["sent", "sent items", "sent mail", "envoyés", "éléments envoyés", "messages envoyés"],
     "drafts": ["drafts", "brouillons"],
-    "trash": ["trash", "deleted items", "corbeille", "bin", "éléments supprimés"],
-    "spam": ["spam", "junk", "junk email", "courrier indésirable", "indésirables"],
+    "trash": ["trash", "deleted items", "deleted messages", "deleted", "corbeille", "bin", "éléments supprimés", "messages supprimés",
+              "papierkorb", "gelöschte elemente", "prullenbak", "verwijderde items", "papelera", "cestino", "lixeira"],
+    "spam": ["spam", "junk", "junk email", "junk e-mail", "bulk mail", "courrier indésirable", "indésirables", "ongewenste e-mail", "junk-e-mail"],
     "archive": ["archive", "archives", "all mail", "tous les messages"],
 }
 
@@ -122,12 +123,40 @@ def _ok(res, what):
 
 
 def _expunge(imap, ids):
-    """Efface seulement les messages visés (UID EXPUNGE) quand le serveur le permet ; sinon l'effacement classique."""
+    """Efface seulement les messages visés (UID EXPUNGE) quand le serveur le permet ; sinon l'effacement classique.
+    Un refus du serveur lève une erreur : un message resté marqué « supprimé » reviendrait à la relève suivante."""
     if "UIDPLUS" in getattr(imap, "capabilities", ()):
         r = imap.uid("EXPUNGE", ids)
         if not (isinstance(r, tuple) and r and r[0] != "OK"):
             return
-    imap.expunge()
+    _ok(imap.expunge(), tr("Effacement refusé par le serveur"))
+
+
+def _refresh_caps(imap):
+    """Relit les capacités APRÈS l'authentification : Gmail, Outlook, iCloud et Dovecot n'annoncent MOVE et UIDPLUS qu'une fois connecté,
+    et imaplib (avant Python 3.14) garde la liste lue avant la connexion. Sans cette relecture, un déplacement devient COPY + effacement global."""
+    try:
+        typ, dat = imap.capability()
+        if typ == "OK" and dat and dat[-1]:
+            raw = dat[-1].decode("ascii", "replace") if isinstance(dat[-1], bytes) else str(dat[-1])
+            caps = tuple(raw.upper().split())
+            if caps:
+                imap.capabilities = caps
+    except Exception:
+        pass                                                   # liste d'avant connexion : le repli COPY reste correct
+
+
+def _uids_left(imap, ids):
+    """UID encore présents (et non marqués supprimés) parmi `ids` dans le dossier sélectionné."""
+    try:
+        typ, data = imap.uid("SEARCH", None, "UID", ids, "UNDELETED")
+        if typ == "OK":
+            return {int(x) for x in (data[0].split() if data and data[0] else [])}
+    except imaplib.IMAP4.abort:
+        raise
+    except Exception:
+        pass
+    return None
 
 
 def _q(name):
@@ -459,6 +488,7 @@ class IMAPBackend:
                 imap.authenticate("XOAUTH2", lambda _c: oauth.xoauth2(user, token).encode())
             else:
                 imap.login(user, pw if pw is not None else self._pw())
+            _refresh_caps(imap)
             return imap
         except BackendError:
             raise
@@ -667,11 +697,11 @@ class IMAPBackend:
             if not real:
                 return [], {}, None, 0
             self._select(conn, real, readonly=True)
-            typ, data = imap.uid("SEARCH", None, "ALL")
+            typ, data = imap.uid("SEARCH", None, "UNDELETED")      # un message marqué « supprimé » mais pas encore effacé n'est plus montré (sinon il revient)
             uids = [int(x) for x in data[0].split()] if data and data[0] else []
             window = uids[-limit:]
             if unseen:
-                typ, du = imap.uid("SEARCH", None, "UNSEEN")
+                typ, du = imap.uid("SEARCH", None, "UNSEEN", "UNDELETED")
                 un = {int(x) for x in du[0].split()} if du and du[0] else set()
                 window = sorted(set(window) | un)
             flags = {}
@@ -866,11 +896,19 @@ class IMAPBackend:
                             imap.uid("STORE", ids, op, "(%s)" % flag)
                         except Exception:               # serveur sans mots-clés libres : le déplacement suffit
                             pass
-                if target and target != real:
+                if target and target == real:
+                    continue                          # déjà dans le dossier visé (sélection mixte) : rien à déplacer, surtout rien à effacer
+                if target:
                     if "MOVE" in getattr(imap, "capabilities", ()):
-                        _ok(imap.uid("MOVE", ids, _q(target)), tr("Déplacement refusé par le serveur"))
+                        r = imap.uid("MOVE", ids, _q(target))
+                        if isinstance(r, tuple) and r and r[0] != "OK" and _uids_left(imap, ids) == set():
+                            continue                      # rejeu après une coupure : les messages sont déjà partis, ce n'est pas un échec
+                        _ok(r, tr("Déplacement refusé par le serveur"))
                         continue
-                    _ok(imap.uid("COPY", ids, _q(target)), tr("Copie refusée par le serveur : le message n'est PAS supprimé"))
+                    r = imap.uid("COPY", ids, _q(target))
+                    if isinstance(r, tuple) and r and r[0] != "OK" and _uids_left(imap, ids) == set():
+                        continue                          # déjà déplacés (rejeu) : rien à copier, surtout ne rien effacer
+                    _ok(r, tr("Copie refusée par le serveur : le message n'est PAS supprimé"))
                 _ok(imap.uid("STORE", ids, "+FLAGS", "(\\Deleted)"), tr("Marquage refusé par le serveur"))
                 _expunge(imap, ids)
         self._run("act", fn)
@@ -880,18 +918,36 @@ class IMAPBackend:
         self.delete_many([msg])
 
     def delete_many(self, msgs):
-        by = {}
+        """Suppression définitive. Un message déplacé ici juste avant (ex. vers la Corbeille) n'a pas encore son nouvel UID en local :
+        `moved_to` (dossier logique) + `message_id` permettent de retrouver la copie arrivée là-bas et de la supprimer elle aussi."""
+        by, chase = {}, {}
         for m in msgs:
             if m.uid > 0 and m.real_folder:
                 by.setdefault(m.real_folder, []).append(m.uid)
+            moved, mid = getattr(m, "moved_to", ""), getattr(m, "message_id", "")
+            if moved and mid and re.fullmatch(r"<[^<>\s\"]{1,250}>", mid):
+                chase.setdefault(moved, []).append(mid)
 
         def fn(conn):
+            imap = conn.imap
+            for logical, mids in chase.items():             # copies déjà arrivées dans le dossier de destination
+                dest = self._resolve(imap, logical)
+                if not dest:
+                    continue
+                self._select(conn, dest)
+                found = []
+                for mid in mids:
+                    typ, data = imap.uid("SEARCH", None, "HEADER", "MESSAGE-ID", _q(mid), "UNDELETED")      # nom d'en-tête insensible à la casse
+                    if typ == "OK" and data and data[0]:
+                        found.append(max(int(x) for x in data[0].split()))   # la copie arrivée à l'instant (UID le plus haut), jamais un doublon plus ancien
+                if found:
+                    by.setdefault(dest, []).extend(found)
             for real, uids in by.items():
                 self._select(conn, real)
-                ids = ",".join(str(u) for u in uids)
-                _ok(conn.imap.uid("STORE", ids, "+FLAGS", "(\\Deleted)"), tr("Suppression refusée par le serveur"))
-                _expunge(conn.imap, ids)
-        if by:
+                ids = ",".join(str(u) for u in sorted(set(uids)))
+                _ok(imap.uid("STORE", ids, "+FLAGS", "(\\Deleted)"), tr("Suppression refusée par le serveur"))
+                _expunge(imap, ids)
+        if by or chase:
             self._run("act", fn)
 
     # ------------------------------------------------------------ push (IMAP IDLE)
@@ -1049,8 +1105,8 @@ class IMAPBackend:
                 if sent:
                     imap.append(_q(sent), "\\Seen", imaplib.Time2Internaldate(time.time()), raw if raw is not None else em.as_bytes())
                 imap.logout()
-            except Exception:
-                pass
+            except Exception as e:                       # le message EST parti : on prévient seulement que la copie manque dans « Envoyés »
+                AC.LOG.add(AC.WARN, tr("Message envoyé, mais sa copie n'a pas pu être rangée dans « Envoyés » : %s") % str(e)[:80], a.get("id", ""))
 
 
 # ------------------------------------------------------------------ démo

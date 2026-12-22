@@ -26,7 +26,12 @@ class OfflineMixin:
             AC.LOG.add(AC.WARN, AC.count_text(skipped, tr("%d message sans identifiant serveur : action faite ici seulement, rien envoyé à la boîte"),
                                               tr("%d messages sans identifiant serveur : action faite ici seulement, rien envoyé à la boîte")))
         for aid, lst in by.items():
-            items = [{"id": m.id, "uid": m.uid, "real": m.real_folder} for m in lst]
+            items = []
+            for m in lst:
+                it = {"id": m.id, "uid": m.uid, "real": m.real_folder}
+                if getattr(m, "moved_to", "") and getattr(m, "message_id", ""):   # déplacé ici à l'instant : copie à retrouver là-bas (voir backend.delete_many)
+                    it["moved"], it["mid"] = m.moved_to, m.message_id
+                items.append(it)
             ids.append(self.cache.ops_add(aid, kind, dict(extra, items=items)))
         return ids
 
@@ -35,7 +40,8 @@ class OfflineMixin:
         if be.demo:
             return
         p = op["payload"]
-        items = [SimpleNamespace(id=i["id"], uid=i["uid"], real_folder=i["real"], account=op["account"]) for i in p["items"]]
+        items = [SimpleNamespace(id=i["id"], uid=i["uid"], real_folder=i["real"], account=op["account"],
+                                 moved_to=i.get("moved", ""), message_id=i.get("mid", "")) for i in p["items"]]
         if op["kind"] == "move":
             if p.get("notjunk"):
                 be.move_many(items, p["dest"], notjunk=True)      # « Ce n'est pas du spam » (voir backend.move_many)
@@ -133,7 +139,8 @@ class OfflineMixin:
         self._flushing = True
 
         def work():
-            return self.op_run(self.cache.ops_pending())
+            run = getattr(self, "run_ops", None)                # même verrou que les actions de la fenêtre : une action n'est JAMAIS envoyée deux fois
+            return run([]) if run else self.op_run(self.cache.ops_pending())
 
         def done(res, err):
             self._flushing = False

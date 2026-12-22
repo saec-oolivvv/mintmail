@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.56.5
+- Suppression : un message supprimé disparaît du premier coup et ne revient plus. Causes corrigées : sous Linux Mint (Python 3.12), MintMail ne voyait pas que le serveur sait déplacer et effacer de façon ciblée (capacités relues après la connexion) ; un message marqué « supprimé » mais pas encore effacé réapparaissait à la relève suivante ; une même action pouvait partir deux fois (relève automatique et geste simultanés), le second envoi était annoncé « refusé » puis le message restauré.
+- Supprimer définitivement depuis la Corbeille juste après y avoir envoyé un message atteint bien la copie arrivée dans la Corbeille.
+- Un effacement refusé par le serveur est maintenant signalé (il passait inaperçu).
+- Sélection mixte (une partie déjà dans la Corbeille) : les messages déjà dans la Corbeille ne sont plus effacés définitivement sans confirmation.
+- Corbeille et Spam reconnus sous plus de noms (Deleted Messages d'iCloud, Papierkorb, Prullenbak, Papelera, Cestino…).
+- Envoi : si la copie du message ne peut pas être rangée dans « Envoyés », le journal le signale (le message, lui, est bien parti).
+
 ## 1.56.4
 - Rédaction : « adresse invalide » à l'envoi après avoir choisi une proposition d'auto-complétion. Cause : avec deux destinataires ou plus et une virgule finale, les versions récentes de Python refusaient toute la chaîne. Les virgules en trop sont retirées, le champ est remis au propre à l'envoi, et le message d'erreur nomme l'adresse refusée. La proposition affichée est désormais exactement l'adresse insérée (plus de « · société »).
 

@@ -263,8 +263,10 @@ class Engine(OfflineMixin):
 
     # -- réseau (à appeler hors du fil de l'interface)
     def flush(self):
-        """Rejoue les actions en attente. Retourne (réussies, erreurs, hors_ligne)."""
-        return self.op_run(self.cache.ops_pending()) if self.cache.ops_count() else ([], [], False)
+        """Rejoue les actions en attente. Retourne (réussies, erreurs, hors_ligne).
+        Même verrou que run_ops : la relève automatique et un geste de la personne ne peuvent plus envoyer la même action deux fois
+        (le second envoi échouait, le message était annoncé « refusé » puis restauré : il fallait supprimer deux fois)."""
+        return self.run_ops([]) if self.cache.ops_count() else ([], [], False)
 
     def sync(self, folders=("inbox", "sent"), limit=60, only=None):
         """Nouveaux messages, drapeaux et suppressions du serveur. Retourne (nombre de nouveaux messages non lus, erreurs).
@@ -578,6 +580,10 @@ class Engine(OfflineMixin):
         return errors, offline
 
     def delete_forever(self, msgs):
+        moved = self.held_ids()                              # déplacés ici à l'instant (ex. Corbeille) : la copie arrivée là-bas a un autre UID
+        for m in msgs:
+            if m.id in moved and getattr(m, "folder", ""):
+                m.moved_to = m.folder
         self.cache.delete_many([m.id for m in msgs])
         self.mark_gone([m.id for m in msgs])
         self.emit_events("delete", msgs)

@@ -1107,6 +1107,9 @@
  "Efface ce que MintMail a retenu de vos rangements (expéditeur → dossier)": [
   "settings.py"
  ],
+ "Effacement refusé par le serveur": [
+  "backend.py"
+ ],
  "Effacer la mise en forme": [
   "compose.py"
  ],
@@ -1690,6 +1693,9 @@
  ],
  "Message envoyé ✔": [
   "window.py"
+ ],
+ "Message envoyé, mais sa copie n'a pas pu être rangée dans « Envoyés » : %s": [
+  "backend.py"
  ],
  "Message ouvert : de %s <%s>, objet « %s » — %s": [
   "ai_features.py"
