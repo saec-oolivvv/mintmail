@@ -1194,7 +1194,7 @@ def test_quick_context_menu_is_short_coloured_and_every_key_is_known():
     items = MN.quick_menu(_m(1, unread=True, starred=False, pinned=False, folder="inbox"))
     top = [i for i in items if i]
     assert len(top) <= 17 and top[0][0] == "reply" and items.count(None) <= 5          # court : l'essentiel au premier niveau
-    known = {k for _l, k in MN.palette_commands(_m(1))} | {k for k, _l in (i for i in MN.context_items(_m(1)) if i)} | {"prio:1", "prio:0", "prio:-1", "resend", "copy_md", "snooze_monday"}
+    known = {k for _l, k in MN.palette_commands(_m(1))} | {k for k, _l in (i for i in MN.context_items(_m(1)) if i)} | {"prio:1", "prio:0", "prio:-1", "resend", "copy_md", "snooze_monday", "file:domain", "file:subject", "settings:filters"}
     for k in MN.flat_keys(items):
         assert k in known, k
     def walk(entries):

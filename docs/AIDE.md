@@ -46,6 +46,10 @@ Paramètres → Gestes & disposition : colonnes (liste à gauche, lecteur à dro
 
 ## Lire et organiser
 
+### Classer tous les messages d'un expéditeur
+
+Clic droit → Classer. Choisissez : tous les messages de cette personne, tout son domaine, ceux qui ont le même objet, ou cette conversation. MintMail propose un dossier et le crée s'il n'existe pas ; écrivez « Clients › Dupont » pour un sous-dossier. Vous pouvez aussi répartir par année, par mois ou par expéditeur. Le nombre de messages concernés s'affiche avant de valider, et le tri porte aussi sur les messages jamais téléchargés. « Classer aussi les prochains » range les suivants tout seul. Un nouveau message non lu reste toujours visible dans « Non lus », avec l'alerte habituelle, même si une autre règle voulait le marquer lu. Clic droit → Classer → « Gérer mes classements » pour en retirer un.
+
 ### Messages plus anciens
 
 MintMail télécharge d'abord les messages les plus récents. Sous la liste, « Charger les messages plus anciens » va chercher les 60 suivants de chaque boîte affichée. Le bouton disparaît quand tout est là.
@@ -67,7 +71,8 @@ Désactivation : Paramètres → Gestes & disposition → « Regrouper en conver
 
 Comme dans Spark, la boîte de réception range automatiquement vos messages en groupes : Épinglés, Attribués à moi (vous êtes le seul destinataire d'une vraie personne, ou une tâche ou une relance est posée dessus), Invitations reçues, Réponses aux invitations, Notifications et Newsletters. En haut de la boîte unifiée, une rangée par groupe (Épinglés, Notifications, Newsletters, Invitations…) affiche son nombre de non lus et seulement les noms des expéditeurs ; un clic ouvre le groupe, « Principal » en revient. Sous les rangées, la liste est découpée par période : Aujourd'hui, Hier, La semaine dernière, puis chaque mois, puis chaque année.  
 • Paramètres → Groupes : pour chaque groupe, « Grouper » (pastille à part) ou « Afficher tout dans la boîte principale », et un interrupteur général.  
-• Chaque boîte mail peut avoir ses propres réglages (carte « Boîte mail » de la même page) : regrouper ou non, et mode de chaque groupe.
+• Chaque boîte mail peut avoir ses propres réglages (carte « Boîte mail » de la même page) : regrouper ou non, et mode de chaque groupe.  
+Astuce : commencez la recherche par ? pour poser une question à l'IA (par exemple « ? factures de mars »).
 
 ### Priorités des messages
 
@@ -75,14 +80,13 @@ Trois niveaux : haute ❗, normale, basse ⬇. Dans la rédaction, le bouton « 
 • Sur un message reçu : clic droit → Priorité, ou Ctrl+K → « Priorité : haute ». Votre choix prime sur celui de l'expéditeur, il est partagé avec vos autres machines mais jamais envoyé au serveur.  
 • La marque ❗ / ⬇ apparaît dans la liste ; la colonne Informations indique le niveau.  
 • Tri « Par priorité » de la boîte de réception : votre niveau d'abord, puis la priorité estimée par l'IA, puis la date.  
-Astuce : commencez la recherche par ? pour poser une question à l'IA (par exemple « ? factures de mars »).
+Astuce : X active le mode sélection, Ctrl+A sélectionne tout.
 
 ### Accusés de lecture
 
 Dans la rédaction, le bouton « Accusé » (œil) demande un accusé de lecture (Paramètres → Apparence → Accusés de lecture pour le demander d'office). Quand le destinataire lit votre message et que son logiciel envoie l'accusé, un œil 👁 apparaît sur le message dans « Envoyés » (infobulle : qui, quand) et, si vous le souhaitez, une notification vous prévient.  
 • Quand on vous demande un accusé, MintMail vous propose de l'envoyer, ne l'envoie jamais, ou l'envoie toujours (réglage).  
-• Limite : seul le logiciel du destinataire décide d'envoyer l'accusé (Gmail n'en envoie pas). MintMail n'utilise aucune image espion.  
-Astuce : X active le mode sélection, Ctrl+A sélectionne tout.
+• Limite : seul le logiciel du destinataire décide d'envoyer l'accusé (Gmail n'en envoie pas). MintMail n'utilise aucune image espion.
 
 ### Intégrations (Teams, Slack, notes…)
 
@@ -522,7 +526,7 @@ En haut à gauche des Paramètres, « Rechercher un réglage » ne garde que les
 
 ### Bandeau d'accueil et boutons rapides
 
-En grand, la boîte de réception s'ouvre sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent.
+En grand, la boîte de réception et les non lus s'ouvrent sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent.
 
 ### Styles et thème
 

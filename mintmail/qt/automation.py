@@ -16,6 +16,9 @@ RULE_ACTIONS = [("archive", tr("Archiver")), ("trash", tr("Supprimer")), ("spam"
 
 def rule_match(rule, m) -> bool:
     txt = (rule.get("text") or "").lower()
+    if rule.get("exact") and rule.get("field") == "from":           # adresse ou « @domaine » entiers : jamais anna@x.be dans joanna@x.be
+        em = m.sender_email.lower()
+        return bool(txt) and (em == txt or txt.startswith("@") and (em.endswith(txt) or em.endswith("." + txt[1:])))
     hay = {"from": "%s %s" % (m.sender_name, m.sender_email), "subject": m.subject,
            "to": "%s %s" % (m.to, m.cc)}.get(rule.get("field"), "")
     return bool(txt) and txt in hay.lower()
@@ -46,9 +49,35 @@ def find_folder(engine, text, aid=None) -> Optional[Tuple[str, dict]]:
     return None
 
 
-def route(engine, msgs) -> Tuple[List, Dict[str, List]]:
+def rule_folder(engine, rule, m, create=False) -> Optional[str]:
+    """Destination d'une règle de rangement pour ce message (sous-dossier de l'année, du mois ou de l'expéditeur compris), ou None."""
+    import datetime
+    from . import filing as F
+    path = rule.get("folder", "")
+    sub = F.sub_name(rule.get("split", "none"), datetime.date.fromtimestamp(m.date or 0), m.sender_name or m.sender_email)
+    if create and rule.get("show"):                                  # classement fait depuis le clic droit : le dossier est recréé s'il a disparu
+        try:
+            e = F.ensure_path(engine, m.account, path + (F.SEP + sub if sub else ""))
+            if e is not None:
+                return dest_of(e)
+        except Exception:
+            pass                                                     # hors ligne, refus : au moins le dossier principal, s'il existe
+    for want in ([path + F.SEP + sub] if sub else []) + [path]:
+        if rule.get("show"):
+            e = next((x for x in engine.folder_entries(m.account) if x.get("selectable", True) and (x.get("path") or x.get("label") or x["name"]).lower() == want.lower()), None)
+            if e:
+                return dest_of(e)
+        else:
+            found = find_folder(engine, want, m.account)
+            if found:
+                return dest_of(found[1])
+    return None
+
+
+def route(engine, msgs, create=False) -> Tuple[List, Dict[str, List]]:
     """Applique blocages, spam d'expéditeur et règles. Le cache est mis à jour tout de suite.
-    Retourne (messages qui restent, {destination: [messages déplacés]}) ; le serveur est prévenu via op_ids (voir run_moves)."""
+    Retourne (messages qui restent, {destination: [messages déplacés]}) ; le serveur est prévenu via op_ids (voir run_moves).
+    create : créer les dossiers qui manquent (réseau : seulement hors du fil de l'interface)."""
     cfg = engine.config
     blocked = {x.lower() for x in cfg["blocked"]}
     spam_s = {x.lower() for x in cfg["spam_senders"]}
@@ -60,24 +89,25 @@ def route(engine, msgs) -> Tuple[List, Dict[str, List]]:
         em = m.sender_email.lower()
         dom = "@" + em.split("@")[-1]
         dest = "trash" if (em in blocked or dom in blocked) else "spam" if (em in spam_s or dom in spam_s) else None
-        fdest = None
+        fdest, shown, read = None, False, False
         if dest is None:
             for r in rules:
                 if not rule_match(r, m):
                     continue
                 act = r.get("action")
                 if act == "move" and fdest is None and dest is None:
-                    found = find_folder(engine, r.get("folder", ""), m.account)
-                    if found:
-                        fdest = dest_of(found[1])
+                    fdest = rule_folder(engine, r, m, create)
+                    shown = shown or bool(fdest and r.get("show"))
                 elif act in MOVES and dest is None:
                     dest = act
                 elif act == "read":
-                    engine.set_flag([m], "unread", False)
+                    read = True
                 elif act == "star":
                     engine.set_flag([m], "starred", True)
                 elif act == "pin":
                     engine.set_flag([m], "pinned", True)
+        if read and not (shown and dest is None):                          # un message classé depuis le clic droit reste non lu, même si une autre règle le marquerait lu
+            engine.set_flag([m], "unread", False)
         final = dest or fdest
         if final:
             plan.setdefault(final, []).append(m)
@@ -206,11 +236,13 @@ def sync_and_route(engine, folders=("inbox", "sent"), only=None):
         if hit:
             m.unread = False
             engine.__dict__.setdefault("receipt_events", []).append((hit[0].subject, hit[1]))
-    keep, plan = route(engine, new)
+    keep, plan = route(engine, new, create=True)
     _log_decisions(engine, new, keep, plan)
     done = []
     for msgs, dest, op_ids in apply_moves(engine, plan):
         errs, _off = engine.finish_move(msgs, dest, op_ids)
         errors += list(errs)
         done.append((dest, len(msgs)))
-    return fresh - sum(1 for m in new if m.unread and m not in keep), errors, done
+    # rangé dans un dossier et non lu : c'est un nouveau message comme un autre (alerte, son, « Non lus »)
+    filed = {m.id for dest, lst in plan.items() if dest.startswith("f:") for m in lst}
+    return fresh - sum(1 for m in new if m.unread and m not in keep and m.id not in filed), errors, done

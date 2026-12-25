@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.62.0
+- Clic droit → Classer : tous les messages d'un expéditeur, de son domaine, du même objet ou d'une conversation, dans un dossier créé au besoin, avec sous-dossiers par année, par mois ou par expéditeur. Le nombre de messages s'affiche avant de valider.
+- Les prochains messages se classent tout seuls et restent toujours visibles dans « Non lus », avec alerte et son, même si une autre règle voulait les marquer lus.
+- « Voir toutes ses conversations » cherche dans tous les dossiers, serveur compris.
+- Bandeau d'accueil aussi dans « Non lus » ; il compte tous les messages non lus, dossiers compris.
+- Corrigé : aucune alerte pour un nouveau message quand la boîte de réception était vide ; un message rangé par une règle ne disparaît plus un instant de l'écran.
+
 ## 1.61.0
 - Vos machines reliées se partagent la veille : une seule surveille chaque adresse et prévient les autres, qui ferment leurs connexions. Si elle s'éteint ou si une adresse lui est refusée, une autre prend le relais toute seule.
 - Relèves bien moins fréquentes : quand le serveur prévient lui-même, un contrôle tous les quarts d'heure au lieu de chaque minute ; sinon toutes les 3 minutes au plus tôt, 10 pour Gmail, Outlook et iCloud.

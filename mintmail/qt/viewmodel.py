@@ -376,6 +376,25 @@ class Engine(OfflineMixin):
                 self._told[i] = time.time()
             self.signal_fn(c, f)
 
+    def read_unread(self, aid, folders):
+        """Télécharge TOUS les non lus de ces dossiers, aussi anciens soient-ils (réseau) : après un classement, aucun ne doit manquer dans « Non lus »."""
+        for f in folders:
+            kn = _known(self, aid, f)
+            msgs, flags, present, _min = self.backend(aid).sync(f, kn, limit=60, unseen=True)
+            held = _held(self)
+            self.cache.upsert_many([m for m in msgs if m.id not in held])
+            self._apply_flags(kn, flags)
+            gone = [mid for uid, mid in kn.items() if present is not None and uid not in present]
+            if gone:
+                self.cache.delete_many(gone)
+
+    def tell_all(self, aid):
+        """Prévient les autres machines d'un changement fait D'ICI (classement), que cette boîte soit surveillée par nous ou non."""
+        mail = next((a.get("email") for a in self.accounts() if a["id"] == aid), "")
+        if self.signal_fn is not None and mail:
+            self._told[aid] = time.time()
+            self.signal_fn([mail], [mail])
+
     def due(self, now=None):
         """Comptes dont la relève complète de contrôle est arrivée à échéance."""
         now = time.time() if now is None else now
@@ -434,6 +453,7 @@ class Engine(OfflineMixin):
 
         def one(a):
             fresh, errors = 0, []
+            before = bool(self.last_sync.get(a["id"], (0, ""))[0])
             who = a.get("email") or a.get("name") or a["id"]
             key = ("sync", a["id"])
             AC.LOG.start(key, tr("Relève de %s…") % who, a["id"])
@@ -473,7 +493,7 @@ class Engine(OfflineMixin):
                         self.cache.delete_many(gone)
                         n_gone += len(gone)
                         changed = True
-                if kn:
+                if kn or before:                       # boîte vidée : ses nouveaux messages comptent aussi (seule la toute première relève est muette)
                     fresh += sum(1 for m in msgs if m.unread and m.folder == "inbox")
             if n_held:
                 AC.LOG.add(AC.INFO, AC.count_text(n_held, tr("%d message supprimé ou déplacé ici : le serveur le liste encore, il n'est pas ramené"),
@@ -761,19 +781,30 @@ class Engine(OfflineMixin):
                 except Exception:
                     pass
             if real:
-                self.cache.delete_many(real)
                 dests = self.__dict__.setdefault("_resync_dests", set())
                 dests.add(dest)
+                who = self.__dict__.setdefault("_resync_aids", set())
+                who.update(m.account for m in msgs)
                 lock = self.__dict__.setdefault("_resync_lock", threading.Lock())
                 if lock.acquire(blocking=False):                  # une seule relecture à la fois : les suivantes y sont intégrées
                     try:
                         while dests:
                             todo, dests_copy = ("inbox",) + tuple(sorted(dests)), set(dests)
                             dests.difference_update(dests_copy)
-                            self.sync(folders=todo)
+                            aids, self._resync_aids = sorted(who), set()        # seulement les boîtes concernées : pas de relève générale pour un déplacement
+                            who = self._resync_aids
+                            self.sync(folders=todo, only=aids)
                     finally:
                         lock.release()
+                self.cache.delete_many(self._replaced(msgs, real))   # après la relecture : le message ne disparaît jamais de l'écran entre les deux
         return errors, offline
+
+    def _replaced(self, msgs, ids):
+        """Parmi ces copies locales, celles dont la vraie copie est arrivée. Une relecture ratée (réseau) ne fait pas disparaître le message."""
+        if len(ids) > 40:
+            return ids
+        keep = {m.id for m in msgs if getattr(m, "message_id", "") and not set(self.cache.find_ids_by_message_id(m.account, m.message_id)) - {m.id}}
+        return [i for i in ids if i not in keep]
 
     def delete_forever(self, msgs):
         moved = self.held_ids()                              # déplacés ici à l'instant (ex. Corbeille) : la copie arrivée là-bas a un autre UID

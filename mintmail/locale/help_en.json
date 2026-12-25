@@ -35,6 +35,10 @@
    "title": "Read and organize",
    "items": [
     [
+     "Filing all messages from a sender",
+     "Right-click → File. Choose: all messages from this person, their whole domain, those with the same subject, or this conversation. MintMail suggests a folder and creates it if it does not exist; type “Clients › Dupont” for a subfolder. You can also spread them by year, by month or by sender. The number of messages is shown before you confirm, and messages never downloaded are filed too. “Also file the next ones” files later messages by itself. A new unread message always stays visible in “Unread”, with the usual alert, even if another rule wanted to mark it as read. Right-click → File → “Manage my filing rules” to remove one."
+    ],
+    [
      "Older messages",
      "MintMail downloads the most recent messages first. Below the list, “Load older messages” fetches the next 60 for each mailbox shown. The button disappears once everything is there."
     ],
@@ -410,7 +414,7 @@
     ],
     [
      "Welcome banner and quick buttons",
-     "In full width, the inbox opens on a banner whose sky follows the time of day, with your unread messages and those received today. Settings → Appearance to hide it. When you point at a message, three buttons appear on the right: archive, delete, pin. One click is enough, without opening the message. Unread messages stand on a stronger background, read ones fade back."
+     "In full width, the inbox and unread messages open on a banner whose sky follows the time of day, with your unread messages and those received today. Settings → Appearance to hide it. When you point at a message, three buttons appear on the right: archive, delete, pin. One click is enough, without opening the message. Unread messages stand on a stronger background, read ones fade back."
     ],
     [
      "Styles and theme",

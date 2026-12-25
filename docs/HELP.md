@@ -46,6 +46,10 @@ Settings → Gestures & layout: columns (list on the left, reader on the right),
 
 ## Read and organize
 
+### Filing all messages from a sender
+
+Right-click → File. Choose: all messages from this person, their whole domain, those with the same subject, or this conversation. MintMail suggests a folder and creates it if it does not exist; type “Clients › Dupont” for a subfolder. You can also spread them by year, by month or by sender. The number of messages is shown before you confirm, and messages never downloaded are filed too. “Also file the next ones” files later messages by itself. A new unread message always stays visible in “Unread”, with the usual alert, even if another rule wanted to mark it as read. Right-click → File → “Manage my filing rules” to remove one.
+
 ### Older messages
 
 MintMail downloads the most recent messages first. Below the list, “Load older messages” fetches the next 60 for each mailbox shown. The button disappears once everything is there.
@@ -67,7 +71,8 @@ To turn off: Settings → Gestures & layout → “Group into conversations”. 
 
 Like Spark, the inbox sorts your messages into groups automatically: Pinned, Assigned to me (you are the only recipient of a real person's message, or a task or follow-up is set on it), Received invitations, Invitation replies, Notifications and Newsletters. At the top of the unified inbox, one row per group (Pinned, Notifications, Newsletters, Invitations…) shows its unread count and only the senders' names; click it to open the group, “Main” goes back. Below the rows, the list is split by period: Today, Yesterday, Last week, then each month, then each year.  
 • Settings → Groups: for each group choose “Group” (separate chip) or “Show all in the main inbox”, plus a general switch.  
-• Each mailbox can have its own settings (the “Mailbox” card on the same page): group or not, and the mode of each group.
+• Each mailbox can have its own settings (the “Mailbox” card on the same page): group or not, and the mode of each group.  
+Tip: start the search with ? to ask the AI a question (for example “? March invoices”).
 
 ### Message priorities
 
@@ -75,14 +80,13 @@ Three levels: high ❗, normal, low ⬇. In the composer, the “Priority” but
 • On a received message: right-click → Priority, or Ctrl+K → “Priority: high”. Your choice overrides the sender's, is shared with your other computers and is never sent to the server.  
 • The ❗ / ⬇ mark appears in the list; the Information column shows the level.  
 • “By priority” sort in the inbox: your level first, then the AI-estimated priority, then date.  
-Tip: start the search with ? to ask the AI a question (for example “? March invoices”).
+Tip: X turns on selection mode, Ctrl+A selects everything.
 
 ### Read receipts
 
 In the composer, the “Receipt” (eye) button requests a read receipt (Settings → Appearance → Read receipts to request one by default). When the recipient reads your message and their software sends the receipt, an eye 👁 appears on the message in “Sent” (tooltip: who and when) and, if you wish, a notification tells you.  
 • When someone asks you for a receipt, MintMail offers to send it, never sends it, or always sends it (setting).  
-• Limit: only the recipient's software decides whether to send the receipt (Gmail sends none). MintMail uses no tracking pixel.  
-Tip: X turns on selection mode, Ctrl+A selects everything.
+• Limit: only the recipient's software decides whether to send the receipt (Gmail sends none). MintMail uses no tracking pixel.
 
 ### Integrations (Teams, Slack, notes…)
 
@@ -522,7 +526,7 @@ At the top left of Settings, “Search settings” keeps only the pages that men
 
 ### Welcome banner and quick buttons
 
-In full width, the inbox opens on a banner whose sky follows the time of day, with your unread messages and those received today. Settings → Appearance to hide it. When you point at a message, three buttons appear on the right: archive, delete, pin. One click is enough, without opening the message. Unread messages stand on a stronger background, read ones fade back.
+In full width, the inbox and unread messages open on a banner whose sky follows the time of day, with your unread messages and those received today. Settings → Appearance to hide it. When you point at a message, three buttons appear on the right: archive, delete, pin. One click is enough, without opening the message. Unread messages stand on a stronger background, read ones fade back.
 
 ### Styles and theme
 

@@ -1,5 +1,6 @@
 """Accès aux serveurs : IMAP/SMTP réels + backend de démonstration."""
 import base64
+import datetime
 import email
 import imaplib
 import mimetypes
@@ -812,6 +813,77 @@ class IMAPBackend:
                     found += self._fetch_batch(imap, chunk, logical, real)
             return found
         return self._run("sync", fn)
+
+    def find_matching(self, logicals, kind, text, ids=()):
+        """Messages correspondants SUR LE SERVEUR, même jamais téléchargés : {dossier réel: [(uid, date, expéditeur)]}.
+        kind : sender (adresse exacte), domain (« @x.be », sous-domaines compris), subject (l'objet contient), thread (ids : Message-ID)."""
+        low = text.lower()
+
+        def lit(s):
+            return s.encode("utf-8") if not s.isascii() else '"%s"' % s.replace("\\", "\\\\").replace('"', '\\"')
+
+        def right(sender, subject, mid):
+            if kind == "sender":
+                return sender == low
+            if kind == "domain":
+                return sender.endswith(low) or sender.endswith("." + low[1:])
+            if kind == "thread":
+                return mid in ids
+            return low in subject.lower()
+
+        def fn(conn):
+            out, imap = {}, conn.imap
+            for logical in logicals:
+                real = self._resolve(imap, logical)
+                if not real:
+                    continue
+                conn.sel = None
+                self._select(conn, real, readonly=True)
+                uids = set()
+                if kind == "thread":
+                    for mid in list(ids)[:200]:
+                        uids |= set(_search_uids(imap, ["HEADER", "MESSAGE-ID", lit(mid)]))
+                elif text:
+                    crit = ["SUBJECT", lit(text)] if kind == "subject" else ["FROM", lit(low.lstrip("@"))]
+                    uids = set(_search_uids(imap, (["CHARSET", "UTF-8"] if not text.isascii() else []) + ["UNDELETED"] + crit))
+                hits = []
+                for chunk in _chunks(sorted(uids), 200):       # le serveur cherche « contient » : on vérifie l'en-tête exact avant de déplacer quoi que ce soit
+                    typ, d = imap.uid("FETCH", ",".join(map(str, chunk)), "(UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])")      # i18n: skip
+                    for item in d or []:
+                        mu = UID_RE.search(item[0]) if isinstance(item, tuple) else None
+                        if not mu:
+                            continue
+                        em = email.message_from_bytes(item[1], policy=policy.default)
+                        name, addr = parseaddr(str(em.get("From", "")))
+                        if not right(addr.lower(), str(em.get("Subject", "") or ""), str(em.get("Message-ID", "") or "").strip()):
+                            continue
+                        try:
+                            when = parsedate_to_datetime(str(em.get("Date"))).date()
+                        except Exception:
+                            tt = imaplib.Internaldate2tuple(item[0])
+                            when = datetime.date(*tt[:3]) if tt else datetime.date.today()
+                        hits.append((int(mu.group(1)), when, name or addr))
+                if hits:
+                    out[real] = hits
+            return out
+        return self._run("act", fn)
+
+    def move_uids(self, real, uids, target) -> int:
+        """Déplace des messages d'un dossier réel à un autre (noms du serveur), par lots ; retourne combien. L'état lu / non lu ne change pas."""
+        def fn(conn):
+            imap, n = conn.imap, 0
+            self._select(conn, real)
+            for chunk in _chunks(sorted(uids), 200):
+                ids = ",".join(map(str, chunk))
+                if "MOVE" in getattr(imap, "capabilities", ()):
+                    _ok(imap.uid("MOVE", ids, _q(target)), tr("Déplacement refusé par le serveur"))
+                else:
+                    _ok(imap.uid("COPY", ids, _q(target)), tr("Copie refusée par le serveur : le message n'est PAS supprimé"))
+                    _ok(imap.uid("STORE", ids, "+FLAGS", "(\\Deleted)"), tr("Marquage refusé par le serveur"))
+                    _expunge(imap, ids)
+                n += len(chunk)
+            return n
+        return self._run("act", fn)
 
     def _pin_state(self, ok, mode=None):
         """Mémorise (dans le compte, localement) si ce serveur garde les épingles et comment ; `_pin_dirty` demande à la fenêtre d'enregistrer."""

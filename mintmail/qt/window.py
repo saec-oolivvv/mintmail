@@ -985,10 +985,10 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
 
     def _refresh_hero(self, searching=False):
         """Bandeau d'accueil : boîte de réception affichée en grand seulement ; ailleurs, le simple titre de la vue."""
-        show = (self.view_key == "inbox" and not searching and self.category is None and self.config.get("layout") == "list" and self.config.get("hero") is not False)
+        show = (self.view_key in ("inbox", "unread") and not searching and self.category is None and self.config.get("layout") == "list" and self.config.get("hero") is not False)
         if show:
             day = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-            self.hero.set_state(self._view_title() + self._scope_suffix(), self.cache.counts(self.account)["inbox"], self.cache.received_since(day, self.account))
+            self.hero.set_state(self._view_title() + self._scope_suffix(), self.cache.counts(self.account)["unread"], self.cache.received_since(day, self.account))
         self.hero.setVisible(show)
         self.title_row.setVisible(not show)
 
@@ -1960,6 +1960,11 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
             if key == "from":
                 self.search.setText(m.sender_email)
                 return
+            if key == "from_all":                                      # tout ce qui a été échangé, dans tous les dossiers, serveur compris
+                self.search.setText(m.sender_email)
+                return self.search_server_now()
+            if head == "file":
+                return self.file_messages(self.cache.get(m.id) or m, arg)
             if key == "copy_addr":
                 return self.copy_text(m.sender_email)
             if key in ("summarize", "translate", "ai_reply"):

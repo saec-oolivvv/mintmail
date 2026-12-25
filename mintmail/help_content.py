@@ -95,6 +95,8 @@ SECTIONS: List[Dict] = [
          "La touche \\ bascule rapidement entre colonnes et liste seule. Le panneau latéral peut être réduit en rail d'icônes."),
     ]},
     {"id": "read", "title": "Lire et organiser", "items": [
+        ("Classer tous les messages d'un expéditeur",
+         "Clic droit → Classer. Choisissez : tous les messages de cette personne, tout son domaine, ceux qui ont le même objet, ou cette conversation. MintMail propose un dossier et le crée s'il n'existe pas ; écrivez « Clients › Dupont » pour un sous-dossier. Vous pouvez aussi répartir par année, par mois ou par expéditeur. Le nombre de messages concernés s'affiche avant de valider, et le tri porte aussi sur les messages jamais téléchargés. « Classer aussi les prochains » range les suivants tout seul. Un nouveau message non lu reste toujours visible dans « Non lus », avec l'alerte habituelle, même si une autre règle voulait le marquer lu. Clic droit → Classer → « Gérer mes classements » pour en retirer un."),
         ("Messages plus anciens",
          "MintMail télécharge d'abord les messages les plus récents. Sous la liste, « Charger les messages plus anciens » va chercher les 60 suivants de chaque boîte affichée. Le bouton disparaît quand tout est là."),
         ("Message d'origine",
@@ -434,7 +436,7 @@ SECTIONS: List[Dict] = [
         ("Retrouver un réglage",
          "En haut à gauche des Paramètres, « Rechercher un réglage » ne garde que les pages qui en parlent ; Entrée ouvre la première. Tapez par exemple « accusé », « son » ou « glisser »."),
         ("Bandeau d'accueil et boutons rapides",
-         "En grand, la boîte de réception s'ouvre sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent."),
+         "En grand, la boîte de réception et les non lus s'ouvrent sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent."),
         ("Styles et thème",
          "Paramètres → Apparence : quatre styles — Aurora (sombre lumineux, défaut), Papier (clair chaleureux), Terminal (vert sur noir), Ardoise (sobre, façon Spark : lignes à plat, sélection pleine) — chacun en clair ou "
          "sombre (ou selon le système), couleur d'accent, densité de la liste (compacte, confortable, aérée), zoom du texte des messages. "

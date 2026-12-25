@@ -3,6 +3,7 @@ Chaque entrée est (clé, libellé) ; la fenêtre associe une action à chaque c
 from typing import Dict, List, Optional, Tuple
 
 from ..i18n import tr
+from .filing import PUBLIC
 from .viewmodel import VIEWS, dest_of
 
 Item = Optional[Tuple[str, str]]                                    # None = séparateur
@@ -68,6 +69,11 @@ def quick_menu(msg, blocked: bool = False, integ=(), can_unsub: bool = False) ->
         ("pin", tr("Désépingler") if msg.pinned else tr("Épingler"), "pin", ORANGE), None,
         ("sub", tr("Reporter"), "clock", PURPLE, [(k, l, "clock", PURPLE) for k, l in SNOOZES]),
         ("dyn", "move", tr("Déplacer vers"), "folder", TEAL),
+        ("sub", tr("Classer"), "archive", GREEN, [
+            ("file:sender", tr("Tous les messages de %s…") % (msg.sender_name or msg.sender_email)[:40], "user", BLUE),
+            *([("file:domain", tr("Tout le domaine @%s…") % msg.sender_email.lower().split("@")[-1][:40], "globe", TEAL)] if msg.sender_email.lower().split("@")[-1] not in PUBLIC else []),
+            ("file:subject", tr("Ceux qui ont le même objet…"), "news", PURPLE), ("file:thread", tr("Cette conversation…"), "reply", ORANGE), None,
+            ("from_all", tr("Voir toutes ses conversations"), "search", BLUE), ("settings:filters", tr("Gérer mes classements"), "gear", SLATE)]),
         ("sub", tr("Priorité"), "flag", RED, [("prio:1", tr("❗ Haute"), "flag", RED), ("prio:0", tr("Priorité normale"), "flag", SLATE), ("prio:-1", tr("⬇ Basse"), "flag", BLUE)]), None,
         ("dyn", "ai", tr("✨ IA"), "sparkles", VIOLET),
         ("sub", tr("Organiser"), "checklist", TEAL, [
@@ -118,6 +124,7 @@ def palette_commands(msg, engine=None, integ=()) -> List[Tuple[str, str]]:
                  (tr("Copier l'adresse ") + who, "copy_addr"),
                  (tr("Reporter à demain 8 h"), "snooze_tomorrow"), (tr("Imprimer ce message (Ctrl+P)"), "print"), (tr("Enregistrer ce message en PDF"), "print_pdf"), *integration_items(integ)]
     if msg is not None:
+        cmds += [(tr("Classer tous les messages de %s…") % who, "file:sender"), (tr("Classer cette conversation…"), "file:thread"), (tr("Voir toutes ses conversations"), "from_all")]
         cmds += [(tr("Afficher le message d'origine"), "source"), (tr("Transférer en pièce jointe"), "forward_eml")]
         cmds += [(tr("Créer une tâche depuis ce message"), "task_from"), (tr("Attribuer ce message à…"), "assign"), (tr("Partager ce message…"), "share"), (tr("Proposer des créneaux (agenda)"), "slots"),
                  (tr("Priorité : haute"), "prio:1"), (tr("Priorité : normale"), "prio:0"), (tr("Priorité : basse"), "prio:-1"),

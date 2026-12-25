@@ -541,7 +541,7 @@ class SettingsDialog(QDialog):
         form.addRow(tr("Mode"), mode)
         form.addRow(tr("Densité de la liste"), dens)
         form.addRow(tr("Couleur d'accent"), accent)
-        hero = QCheckBox(tr("Bandeau d'accueil au-dessus de la boîte de réception (il suit l'heure de la journée)"))
+        hero = QCheckBox(tr("Bandeau d'accueil au-dessus de la réception et des non lus (il suit l'heure de la journée)"))
         hero.setChecked(self.cfg.get("hero") is not False)
         hero.toggled.connect(lambda v: self._set("hero", bool(v)))
         form.addRow("", hero)
@@ -663,7 +663,8 @@ class SettingsDialog(QDialog):
         fields, actions = dict(AU.RULE_FIELDS), dict(AU.RULE_ACTIONS)
         for r in self.cfg["rules"]:
             txt = "%s « %s » → %s" % (fields.get(r.get("field"), r.get("field")), r.get("text"), actions.get(r.get("action"), r.get("action")))
-            self._rules.addItem(txt + ((" " + r.get("folder", "")) if r.get("action") == "move" else ""))
+            extra = {"year": tr("par année"), "month": tr("par mois"), "sender": tr("par expéditeur")}.get(r.get("split"), "")
+            self._rules.addItem(txt + ((" " + r.get("folder", "")) if r.get("action") == "move" else "") + (" (%s)" % extra if extra else ""))
 
     def _add_sender(self, kind, edit):
         key = edit.text().strip().lower()

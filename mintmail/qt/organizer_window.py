@@ -434,7 +434,7 @@ class OrganizerMixin:
         """Alerte + son pour les nouveaux messages qui le méritent (réglages Notifications : mode, boîtes, VIP, silence). Pas au tout premier chargement."""
         if fresh <= 0:
             return
-        new = list(self.cache.query("inbox", "all", unread_only=True, limit=fresh))
+        new = list(self.cache.query("unread", "all", limit=fresh))            # boîte de réception ET dossiers : un message classé prévient aussi
         wanted = NR.split(self.config, new) if new else ([] if self.config.get("notify_mode", "all") != "all" else [None] * fresh)
         if not wanted:
             return

@@ -41,6 +41,9 @@
  " (nouveau dossier)": [
   "ai_features.py"
  ],
+ " ; les prochains suivront, toujours visibles dans « Non lus »": [
+  "filing.py"
+ ],
  " dans « %s »": [
   "ai_engine.py"
  ],
@@ -101,6 +104,9 @@
  "%d messages ajoutés, %d encore sur le serveur.": [
   "extras_window.py"
  ],
+ "%d messages classés dans « %s »": [
+  "filing.py"
+ ],
  "%d messages dans cette conversation": [
   "widgets.py"
  ],
@@ -109,6 +115,9 @@
  ],
  "%d messages sélectionnés": [
   "reader.py"
+ ],
+ "%d messages à classer": [
+  "ui_filing.py"
  ],
  "%d modèle(s) trouvé(s) : choisissez-en un.": [
   "settings.py"
@@ -182,8 +191,14 @@
  "1 heure": [
   "listing.py"
  ],
+ "1 message classé dans « %s »": [
+  "filing.py"
+ ],
  "1 message non lu": [
   "ui_hero.py"
+ ],
+ "1 message à classer": [
+  "ui_filing.py"
  ],
  "1 reçu aujourd'hui": [
   "ui_hero.py"
@@ -387,6 +402,9 @@
  "Ajoutez d'abord un compte Gmail avec le fournisseur « OAuth » (Paramètres → Comptes).": [
   "settings_more.py"
  ],
+ "Ajoutez d'abord un compte réel pour classer des messages.": [
+  "extras_window.py"
+ ],
  "Ajouté à votre agenda ✔": [
   "extras.py"
  ],
@@ -513,6 +531,9 @@
  "Aucun message à classer ici.": [
   "ai_features.py"
  ],
+ "Aucun message à classer pour l'instant": [
+  "ui_filing.py"
+ ],
  "Aucun message épinglé à envoyer.": [
   "window.py"
  ],
@@ -604,6 +625,9 @@
   "settings.py"
  ],
  "Bandeau d'accueil au-dessus de la boîte de réception (il suit l'heure de la journée)": [
+  "settings_window.py"
+ ],
+ "Bandeau d'accueil au-dessus de la réception et des non lus (il suit l'heure de la journée)": [
   "settings_window.py"
  ],
  "Bandeau de mise à jour : %s": [
@@ -744,6 +768,12 @@
  "Cet appareil": [
   "settings_extra.py"
  ],
+ "Cette conversation seulement": [
+  "filing.py"
+ ],
+ "Cette conversation…": [
+  "menus.py"
+ ],
  "Cette semaine": [
   "util.py"
  ],
@@ -752,6 +782,12 @@
  ],
  "Cette version n'est pas plus récente que celle installée : refusée.": [
   "update_text.py"
+ ],
+ "Ceux dont l'objet contient…": [
+  "filing.py"
+ ],
+ "Ceux qui ont le même objet…": [
+  "menus.py"
  ],
  "Chaque version est signée par SAEC. MintMail refuse tout paquet dont la signature ne correspond pas à la clé de vérification installée avec le programme (GitHub ne sert que de transport), refuse de revenir à une ancienne version, et demande votre mot de passe administrateur pour installer. Seule une requête anonyme est envoyée à GitHub ; désactivez la recherche automatique si vous préférez ne rien envoyer.": [
   "updates_ui.py"
@@ -788,8 +824,30 @@
  "Classe mes derniers emails dans des dossiers": [
   "assistant.py"
  ],
+ "Classement en cours…": [
+  "extras_window.py"
+ ],
+ "Classer": [
+  "menus.py",
+  "ui_filing.py"
+ ],
+ "Classer aussi les prochains, automatiquement": [
+  "ui_filing.py"
+ ],
+ "Classer cette conversation…": [
+  "menus.py"
+ ],
+ "Classer ceux déjà reçus (boîte de réception)": [
+  "ui_filing.py"
+ ],
+ "Classer les messages": [
+  "ui_filing.py"
+ ],
  "Classer les messages avec l'IA (proposition à valider)": [
   "ai_engine.py"
+ ],
+ "Classer tous les messages de %s…": [
+  "menus.py"
  ],
  "Client mail moderne pour Linux Mint.\nBoîte intelligente, reports, envoi annulable, signatures HTML.": [
   "window.py"
@@ -831,8 +889,14 @@
   "settings_extra.py",
   "window.py"
  ],
+ "Comment les ranger": [
+  "ui_filing.py"
+ ],
  "Compacte": [
   "settings.py"
+ ],
+ "Comptage…": [
+  "ui_filing.py"
  ],
  "Compte :": [
   "settings.py"
@@ -1021,6 +1085,9 @@
  "Dans 1 heure": [
   "compose.py"
  ],
+ "Dans quel dossier": [
+  "ui_filing.py"
+ ],
  "Date (AAAA-MM-JJ)": [
   "extras.py"
  ],
@@ -1073,8 +1140,15 @@
  "Disposition : liste seule": [
   "window.py"
  ],
+ "Donnez un nom au dossier.": [
+  "filing.py",
+  "ui_filing.py"
+ ],
  "Dossier : %s": [
   "folders.py"
+ ],
+ "Dossier existant": [
+  "ui_filing.py"
  ],
  "Dossier introuvable : %s": [
   "backend.py"
@@ -1428,6 +1502,9 @@
  "Gérer les expéditeurs bloqués et les règles": [
   "window.py"
  ],
+ "Gérer mes classements": [
+  "menus.py"
+ ],
  "HTTPS obligatoire": [
   "gcal.py"
  ],
@@ -1716,6 +1793,9 @@
  "Les ports doivent être des nombres.": [
   "settings.py"
  ],
+ "Les prochains suivront, toujours visibles dans « Non lus ».": [
+  "filing.py"
+ ],
  "Leurs messages vont directement dans le dossier Spam.": [
   "settings_extra.py"
  ],
@@ -1935,6 +2015,9 @@
  "Mot de passe requis.": [
   "settings.py"
  ],
+ "Mots à chercher dans l'objet": [
+  "ui_filing.py"
+ ],
  "NON (la version sera refusée)": [
   "entry.py"
  ],
@@ -1983,6 +2066,9 @@
  ],
  "Nouveau dossier": [
   "folders.py"
+ ],
+ "Nouveau dossier « %s » : il sera créé": [
+  "ui_filing.py"
  ],
  "Nouveau dossier…": [
   "folders.py"
@@ -2206,6 +2292,9 @@
  ],
  "Que voulez-vous dire ? (quelques mots suffisent)": [
   "compose.py"
+ ],
+ "Quels messages": [
+  "ui_filing.py"
  ],
  "Quels messages sont urgents ?": [
   "assistant.py"
@@ -2513,6 +2602,9 @@
  "Saisissez le mot de passe (ou mot de passe d'application).": [
   "settings.py"
  ],
+ "Sans nom": [
+  "filing.py"
+ ],
  "Sans titre": [
   "settings_extra.py"
  ],
@@ -2741,6 +2833,12 @@
  "Tous les comptes": [
   "folders.py"
  ],
+ "Tous les messages de %s": [
+  "filing.py"
+ ],
+ "Tous les messages de %s…": [
+  "menus.py"
+ ],
  "Tous les messages de ce dossier sont là.": [
   "extras_window.py"
  ],
@@ -2749,6 +2847,9 @@
  ],
  "Tout": [
   "window.py"
+ ],
+ "Tout ensemble": [
+  "filing.py"
  ],
  "Tout est lu": [
   "ui_hero.py"
@@ -2761,6 +2862,12 @@
  ],
  "Tout exécuter": [
   "assistant.py"
+ ],
+ "Tout le domaine @%s": [
+  "filing.py"
+ ],
+ "Tout le domaine @%s…": [
+  "menus.py"
  ],
  "Tout marquer comme lu": [
   "window.py"
@@ -2832,6 +2939,18 @@
  "Un e-mail de désabonnement sera envoyé à %s.": [
   "extras.py"
  ],
+ "Un nouveau message non lu reste toujours visible dans « Non lus », même classé dans un dossier, avec l'alerte habituelle.": [
+  "ui_filing.py"
+ ],
+ "Un sous-dossier par année": [
+  "filing.py"
+ ],
+ "Un sous-dossier par expéditeur": [
+  "filing.py"
+ ],
+ "Un sous-dossier par mois": [
+  "filing.py"
+ ],
  "Une action en attente a été refusée par le serveur : %s": [
   "offline.py"
  ],
@@ -2883,6 +3002,9 @@
  "Voir tous ses messages": [
   "listing.py",
   "reader.py"
+ ],
+ "Voir toutes ses conversations": [
+  "menus.py"
  ],
  "Vos adresses et leur état. Cliquez sur une carte pour la modifier.": [
   "settings_window.py"
@@ -3220,6 +3342,15 @@
  "oui": [
   "entry.py"
  ],
+ "par année": [
+  "settings_window.py"
+ ],
+ "par expéditeur": [
+  "settings_window.py"
+ ],
+ "par mois": [
+  "settings_window.py"
+ ],
  "pièce jointe": [
   "backend.py"
  ],
@@ -3316,6 +3447,9 @@
  "« %s » peut contenir des macros ou du code actif. Ouvrez-le seulement si vous attendiez ce fichier.": [
   "reader.py"
  ],
+ "À classer": [
+  "filing.py"
+ ],
  "À propos": [
   "window.py"
  ],
@@ -3393,6 +3527,9 @@
  ],
  "• Écoute : UDP %d %s — TCP %d %s": [
   "settings_extra.py"
+ ],
+ "… et ceux des archives": [
+  "ui_filing.py"
  ],
  "… jusqu'au bout (droite)": [
   "settings_extra.py"

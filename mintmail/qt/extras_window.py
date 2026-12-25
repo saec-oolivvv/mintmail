@@ -47,6 +47,29 @@ class ExtrasMixin:
             self.reload()
         self.run_bg(lambda: self.engine.load_older(folder, scope[1]), done)
 
+    # ------------------------------------------------------------ classement
+    def file_messages(self, msg, kind="sender"):
+        """« Classer » : fenêtre de choix, puis le tri se fait en fond, sur le serveur."""
+        from .ui_filing import FilingDialog
+        if any(a["id"] == msg.account and a.get("demo") for a in self.engine.accounts()):
+            return self.say(tr("Ajoutez d'abord un compte réel pour classer des messages."))
+        dlg = FilingDialog(self, msg, kind)
+        dlg.accepted_job.connect(self.run_filing)
+        dlg.setAttribute(Qt.WA_DeleteOnClose, True)
+        self._filing = dlg
+        dlg.open()
+
+    def run_filing(self, job):
+        from . import filing as F
+        self.say(tr("Classement en cours…"))
+
+        def done(res, err):
+            self.say(("⚠ " + str(err)[:140]) if err else F.result_text(res))
+            self._build_sidebar(self.view_key)                # le nouveau dossier apparaît tout de suite
+            self.reload()
+            self._update_counts()
+        self.run_bg(lambda: F.run(self.engine, job), done)
+
     def _with_raw(self, msg, fn):
         self.say(tr("Chargement…"))
 
