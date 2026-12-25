@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.59.1
+- Comptes : un identifiant qui ressemble à l'adresse à une ou deux lettres près est signalé à l'enregistrement.
+- Corriger un compte refusé par son serveur relance la connexion tout de suite, sans attendre la fin de la pause.
+
 ## 1.59.0
 - Paramètres redessinés : navigation avec icônes, recherche d'un réglage dans toutes les pages, adresses en cartes avec leur état (relevée à telle heure, en erreur et pourquoi), styles choisis sur aperçu.
 - Rédaction plus simple : accusé de lecture, priorité, signature et chiffrement réunis dans « Options » ; fichiers joints en vignettes, avec leur poids total.

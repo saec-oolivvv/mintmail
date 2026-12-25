@@ -1625,6 +1625,9 @@
  "L'expéditeur contient": [
   "settings_extra.py"
  ],
+ "L'identifiant « %s » ressemble à l'adresse « %s », à une ou deux lettres près. Utiliser l'adresse comme identifiant ?": [
+  "settings_window.py"
+ ],
  "L'installation a échoué (le détail est dans le journal).": [
   "update_text.py"
  ],

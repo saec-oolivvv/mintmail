@@ -669,6 +669,7 @@
 "L'endpoint doit commencer par https:// (http:// seulement sur cette machine ou le réseau local).": "Der Endpunkt muss mit https:// beginnen (http:// nur auf diesem Rechner oder im lokalen Netzwerk).",
 "L'endpoint doit utiliser HTTPS (HTTP seulement sur cette machine ou le réseau local).": "Der Endpunkt muss HTTPS verwenden (HTTP nur auf diesem Rechner oder im lokalen Netzwerk).",
 "L'expéditeur contient": "Absender enthält",
+"L'identifiant « %s » ressemble à l'adresse « %s », à une ou deux lettres près. Utiliser l'adresse comme identifiant ?": "Der Benutzername „%s“ ähnelt der Adresse „%s“, bis auf ein oder zwei Buchstaben. Die Adresse als Benutzernamen verwenden?",
 "L'image disque (.dmg) de cette version n'est pas encore publiée pour votre Mac : réessayez dans quelques minutes (ou ouvrez la page de la version).": "Das Disk-Image (.dmg) dieser Version ist für Ihren Mac noch nicht veröffentlicht: Versuchen Sie es in einigen Minuten erneut (oder öffnen Sie die Release-Seite).",
 "L'installation a échoué (le détail est dans le journal).": "Die Installation ist fehlgeschlagen (Einzelheiten stehen im Protokoll).",
 "L'objet contient": "Betreff enthält",

@@ -71,7 +71,22 @@ def save_account(config, cache, account: Dict, password: str = "", oauth: Option
     account["signature_html"] = (existing or {}).get("signature_html", "")
     config["accounts"] = [x for x in config["accounts"] if x["id"] != account["id"]] + [account]
     config.save()
+    from ..backend import IMAPBackend
+    IMAPBackend.BREAKER.reset(account["id"])                 # réglages corrigés : on réessaie tout de suite, sans attendre la fin de la pause
     return ""
+
+
+def username_typo(email: str, username: str) -> bool:
+    """L'identifiant est-il l'adresse mal recopiée ? (même genre d'adresse, une ou deux lettres d'écart). Un identifiant vraiment différent est permis."""
+    a, b = (email or "").strip().lower(), (username or "").strip().lower()
+    if not b or a == b or "@" not in b or abs(len(a) - len(b)) > 2:
+        return False
+    row = list(range(len(b) + 1))                            # distance d'édition
+    for i, x in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
+    return row[-1] <= 2
 
 
 def remove_account(config, cache, aid: str):

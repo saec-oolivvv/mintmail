@@ -387,7 +387,11 @@ class SettingsDialog(QDialog):
         a = self._collect()
         if not a:
             return
-        first = not [x for x in self.cfg["accounts"] if not x.get("demo")]
+        if A.username_typo(a["email"], self.f_user.text()):
+            if QMessageBox.question(self, tr("Comptes"), tr("L'identifiant « %s » ressemble à l'adresse « %s », à une ou deux lettres près. Utiliser l'adresse comme identifiant ?")
+                                    % (self.f_user.text().strip(), a["email"])) == QMessageBox.Yes:
+                self.f_user.setText(a["email"])
+                a = self._collect()
         err = A.save_account(self.cfg, self.main.cache, a, self._oauth_token or self.f_pass.text(), self._oauth)
         if err:
             self._say(err, True)

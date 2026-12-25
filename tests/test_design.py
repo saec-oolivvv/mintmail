@@ -245,3 +245,20 @@ def test_long_check_boxes_wrap_in_a_small_window():
     assert page.widget().width() <= page.viewport().width() + 1, (page.widget().width(), page.viewport().width())
     assert any("\n" in b.text() for b in page.findChildren(QCheckBox))
     d.close()
+
+
+def test_mistyped_user_name_is_caught_and_saving_lifts_the_pause():
+    from mintmail.backend import IMAPBackend
+    from mintmail.qt import accounts as A
+    from mintmail.store import Config
+    bad = A.username_typo
+    assert bad("support@exemple.eu", "suport@exemple.eu") and bad("a.b@exemple.eu", "a.b@exmeple.eu")
+    assert not bad("support@exemple.eu", "support@exemple.eu") and not bad("support@exemple.eu", "") and not bad("support@exemple.eu", "exemple1234")
+    assert not bad("support@exemple.eu", "compta@exemple.eu") and not bad("support@exemple.eu", "Support@Exemple.eu ")
+    cfg = Config(os.path.join(tempfile.mkdtemp(), "c.json"))
+    acc = {"id": "pause1", "email": "support@exemple.eu", "username": "suport@exemple.eu", "imap_host": "h", "smtp_host": "h"}
+    assert A.save_account(cfg, None, dict(acc), "secret") == ""
+    IMAPBackend.BREAKER.failed("pause1", "auth", "x")
+    assert IMAPBackend.BREAKER.left("pause1", "x") > 0
+    assert A.save_account(cfg, None, dict(acc, username="support@exemple.eu"), "") == ""      # même mot de passe, identifiant corrigé
+    assert IMAPBackend.BREAKER.left("pause1", "x") == 0

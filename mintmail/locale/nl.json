@@ -669,6 +669,7 @@
 "L'endpoint doit commencer par https:// (http:// seulement sur cette machine ou le réseau local).": "Het eindpunt moet beginnen met https:// (http:// alleen op deze machine of het lokale netwerk).",
 "L'endpoint doit utiliser HTTPS (HTTP seulement sur cette machine ou le réseau local).": "Het eindpunt moet HTTPS gebruiken (HTTP alleen op deze machine of het lokale netwerk).",
 "L'expéditeur contient": "Afzender bevat",
+"L'identifiant « %s » ressemble à l'adresse « %s », à une ou deux lettres près. Utiliser l'adresse comme identifiant ?": "De gebruikersnaam “%s” lijkt op het adres “%s”, op een of twee letters na. Het adres als gebruikersnaam gebruiken?",
 "L'image disque (.dmg) de cette version n'est pas encore publiée pour votre Mac : réessayez dans quelques minutes (ou ouvrez la page de la version).": "De schijfkopie (.dmg) van deze versie is nog niet gepubliceerd voor uw Mac: probeer het over enkele minuten opnieuw (of open de pagina van de versie).",
 "L'installation a échoué (le détail est dans le journal).": "De installatie is mislukt (details staan in het logboek).",
 "L'objet contient": "Onderwerp bevat",
