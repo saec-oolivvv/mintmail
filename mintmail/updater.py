@@ -30,6 +30,7 @@ from .store import private_dir
 
 DEFAULT_REPO = "saec-oolivvv/mintmail"
 API = "https://api.github.com"
+SITE = "https://github.com"
 HELPER = "/usr/lib/mintmail/apply-update"
 DOWNLOAD_HOSTS = ("github.com", "githubusercontent.com")
 CHECK_INTERVAL = 55 * 60          # « toutes les heures » : un peu moins d'une heure, pour absorber le décalage entre la recherche du démarrage et la minuterie horaire ; pendant que MintMail tourne ; au DÉMARRAGE la recherche a lieu à chaque fois (requête conditionnelle ETag : 304, quasi gratuite)
@@ -127,7 +128,54 @@ def _get(url, headers, limit, allow_loopback=False, timeout=30):
         return e.code, e.headers, b""
 
 
-def check(repo, current=__version__, etag="", api=API, allow_loopback=False) -> Result:
+def _probe(url, current, allow_loopback=False):
+    """(adresse finale, taille) d'une page ou d'un fichier de GitHub, sans le télécharger ; None s'il n'existe pas."""
+    if not host_allowed(url, allow_loopback):
+        raise UpdateError("badurl")
+    req = urllib.request.Request(url, headers={"User-Agent": "MintMail/%s" % current}, method="HEAD")
+    try:
+        with _opener(allow_loopback).open(req, timeout=20) as r:
+            size = r.headers.get("Content-Length") or ""
+            return r.geturl(), int(size) if size.isdigit() else 0
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise UpdateError("ratelimit" if e.code in (403, 429) else "http")
+
+
+def check_site(repo, current=__version__, etag="", site=SITE, allow_loopback=False) -> Result:
+    """Recherche par la page publique « releases/latest » : l'API anonyme est limitée à 60 demandes par heure pour TOUTE la connexion internet
+    (tous les appareils et programmes réunis). Même confiance qu'avec l'API : aucune, la signature du paquet est vérifiée avant l'installation."""
+    try:
+        got = _probe("%s/%s/releases/latest" % (site, repo), current, allow_loopback)
+        if got is None:
+            return Result("error", code="norelease")
+        m = re.search(r"/releases/tag/([^/?#]+)$", got[0])
+        version = parse_version(urllib.parse.unquote(m.group(1))) if m else None
+        if version is None or parse_version(current) is None:
+            return Result("error", code="badversion")
+        vtxt = ".".join(map(str, version))
+        if not is_newer(vtxt, current):
+            return Result("uptodate", etag=etag)
+        base = "%s/%s/releases/download/%s/" % (site, repo, m.group(1))
+        deb_name, dmg_name = "mintmail_%s_all.deb" % vtxt, mac_dmg_name(vtxt)
+        deb = _probe(base + deb_name, current, allow_loopback)
+        if deb is None:
+            return Result("error", code="noasset")
+        if deb[1] > MAX_DEB:
+            return Result("error", code="toobig")
+        have = {n: _probe(base + n, current, allow_loopback) for n in (deb_name + ".sig", "SHA256SUMS", dmg_name, dmg_name + ".sha256")}
+        url = lambda n: base + n if have[n] else ""
+        mac = bool(have[dmg_name] and have[dmg_name + ".sha256"] and have[dmg_name][1] <= MAX_DMG)
+        return Result("available", Update(vtxt, base + deb_name, deb[1], url(deb_name + ".sig"), url("SHA256SUMS"), "", got[0],
+                                          url(dmg_name) if mac else "", url(dmg_name + ".sha256") if mac else "", have[dmg_name][1] if mac else 0), etag=etag)
+    except UpdateError as e:
+        return Result("error", code=e.code)
+    except (urllib.error.URLError, OSError, ValueError):
+        return Result("error", code="network")
+
+
+def check(repo, current=__version__, etag="", api=API, allow_loopback=False, site="") -> Result:
     if not valid_repo(repo):
         return Result("error", code="badrepo")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "MintMail/%s" % current, "X-GitHub-Api-Version": "2022-11-28"}
@@ -145,7 +193,8 @@ def check(repo, current=__version__, etag="", api=API, allow_loopback=False) -> 
     if status == 404:
         return Result("error", code="norelease")
     if status in (403, 429):
-        return Result("error", code="ratelimit")
+        site = site or (SITE if api == API else "")
+        return check_site(repo, current, etag, site, allow_loopback) if site else Result("error", code="ratelimit")
     if status != 200:
         return Result("error", code="http")
     try:

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.62.2
+- Corrigé : la recherche de mise à jour ne trouvait rien quand GitHub limitait votre connexion internet (60 demandes par heure, tous appareils réunis). MintMail passe alors par la page publique ; la signature est toujours vérifiée avant l'installation.
+
 ## 1.62.1
 - Corrigé : cliquer « Boîte de réception » (ou tout autre dossier déjà choisi) alors qu'un message est ouvert ramène à la liste, au lieu de laisser le message affiché.
 - Moins de connexions ouvertes chez vos fournisseurs : celles des contrôles périodiques sont refermées bien plus tôt.
