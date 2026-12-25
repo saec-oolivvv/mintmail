@@ -27,6 +27,7 @@ class Backend:
         return [Message(id="%s-%s" % (self.aid, f), account=self.aid, folder=f, uid=2, unread=True)], {}, None, 0
 
 
+@testenv.alone
 class Eng:
     sync = V.Engine.sync
 

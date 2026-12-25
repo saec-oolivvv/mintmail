@@ -152,6 +152,9 @@
  "%s %d %s, de %dh%02d à %dh%02d": [
   "slots.py"
  ],
+ "%s : veillée par une autre de vos machines": [
+  "viewmodel.py"
+ ],
  "%s ajouté aux contacts": [
   "extras.py"
  ],
@@ -2298,6 +2301,9 @@
  "Relancez MintMail pour profiter de la nouvelle version.": [
   "updates_ui.py"
  ],
+ "Relever les boîtes sans réception instantanée toutes les (min)": [
+  "settings_window.py"
+ ],
  "Relevée à %s": [
   "ui_tiles.py"
  ],
@@ -2841,6 +2847,9 @@
  "Utilisez la barre d'actions pour archiver, supprimer ou marquer ces messages.": [
   "reader.py"
  ],
+ "Veillée par une autre de vos machines": [
+  "ui_tiles.py"
+ ],
  "Version installée : %s": [
   "updates_ui.py"
  ],
@@ -3285,6 +3294,9 @@
  ],
  "tâche(s)": [
   "syncdata.py"
+ ],
+ "veillée par une autre de vos machines": [
+  "viewmodel.py"
  ],
  "vendredi": [
   "slots.py"

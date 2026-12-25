@@ -107,6 +107,7 @@ def test_sync_changed_folders_picks_up_sorting_done_elsewhere():
             return [], {}, ({1, 2} if self.sig[0] == 2 else {1}), 0
 
     e = vm.Engine.__new__(vm.Engine)
+    testenv.alone(e)
     e.cache, e.folder_unread, be = Cache(), {}, BE()
     e.accounts = lambda: [{"id": "a1"}]
     e.folder_entries = lambda aid: [{"name": "Archive", "special": "archive", "selectable": True}]
@@ -146,6 +147,7 @@ def test_every_folder_of_every_mailbox_is_read_a_few_per_pass():
             return [], {}, set(), 0
 
     be, e = BE(), vm.Engine.__new__(vm.Engine)
+    testenv.alone(e)
     e.cache, e.folder_unread = Cache(), {}
     e.accounts = lambda: [{"id": "a1"}]
     e.folder_entries = lambda aid: [{"name": n, "special": s, "selectable": True} for n, s in (("INBOX", "inbox"), ("Sent", "sent"), ("Archive", "archive"), ("Spam", "spam"), ("Clients", None))]

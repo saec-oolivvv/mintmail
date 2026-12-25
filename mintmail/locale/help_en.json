@@ -321,6 +321,10 @@
    "title": "Sync between your machines",
    "items": [
     [
+     "One machine watches for all",
+     "When your machines are linked, only one watches each address: the one that has been running the longest. The others close their connections and wait for its signal, over the encrypted channel. They then fetch the new message, once. If the watching machine goes off, another takes over in about a minute, at once if MintMail was closed normally there. If an address is refused there, another machine takes care of it. Settings → Accounts shows it: “Watched by another of your machines”. All your machines need version 1.61 or later; an older one keeps checking on its own."
+    ],
+    [
      "How it works",
      "MintMail automatically syncs your settings between your computers, with no server or account: discovery on the local network, encrypted and authenticated exchange. Synced: accounts (with passwords or OAuth tokens), signatures, AI (provider, model, key), reply templates, rules, blocks and spam, saved searches, sending identities, contacts, appearance, gestures, conversations, CalDAV. Not synced: the mail itself (each machine reads it from the server), window size, layout, zoom, collapsed folders, your filing habits, the interface language."
     ],
@@ -364,7 +368,7 @@
     ],
     [
      "429 errors / quotas (Gmail…)",
-     "Gmail limits simultaneous connections (15 per account, across all machines and apps), bandwidth and request counts. MintMail therefore slows itself down: light watch every 20 s when instant delivery is active (8 s otherwise), doubled for Gmail; pass over all folders every 90 s (4 min for Gmail), skipping the “All Mail / Important / Starred” views that duplicate other folders. On a 429 or “too many connections” reply, MintMail waits 30 s, 1, 2, 5 then 10 min before retrying, and says so in the activity log. If you read the same mailbox on several machines, the limit is shared: each one counts as connections for Google."
+     "Gmail limits simultaneous connections (15 per account, across all machines and apps), bandwidth and request counts. MintMail therefore slows itself down: when the server itself sends word, a safety check every quarter of an hour is enough; the other folders are visited every 5 to 10 minutes. On a 429 or “too many connections” reply, MintMail waits 30 s, 1, 2, 5 then 10 min before retrying, and says so in the activity log. If you read the same mailbox on several machines, the limit is shared: each one counts as connections for Google."
     ],
     [
      "“Too many attempts” lockout",
@@ -380,7 +384,7 @@
     ],
     [
      "Real-time reception",
-     "MintMail uses IMAP IDLE: new messages arrive within seconds, with a desktop notification (can be turned off). A full refresh happens every N minutes (Appearance, 1 to 60) or on demand (Ctrl+R). All folders of all mailboxes (Archive, Spam, Trash, your folders) are read in the background at startup (recent messages and all unread ones), then polled about every 20 seconds: sorting done on another machine shows up there almost at once."
+     "MintMail uses IMAP IDLE: new messages arrive within seconds, with a desktop notification (can be turned off). A full refresh happens every N minutes (Appearance, 1 to 60) or on demand (Ctrl+R). All folders of all mailboxes (Archive, Spam, Trash, your folders) are read in the background at startup (recent messages and all unread ones), then visited every 5 to 10 minutes. Sorting done in MintMail on another of your linked machines shows up at once."
     ],
     [
      "Performance",

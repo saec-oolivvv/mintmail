@@ -289,6 +289,10 @@ class OrganizerMixin:
         self.sync_engine = SyncEngine(self.config, cache=self.cache, apply_cb=self._p2p_apply)
         self.sync_engine.events_cb = self._p2p_mail_events
         self.engine.event_sink = self.sync_engine.push_events          # chaque action sur un message prévient aussitôt vos autres machines
+        self.sync_engine.able_cb = self.engine.able
+        self.sync_engine.signal_cb = self.bridge.peer.emit
+        self.engine.watch_fn = self.sync_engine.watches                # une seule de vos machines surveille chaque adresse
+        self.engine.signal_fn = lambda changed, folders: self.sync_engine.signal(changed, folders)
         self.sync_engine.start()
 
     def _p2p_mail_events(self, events, _node):

@@ -436,6 +436,7 @@ class IMAPBackend:
         self.token_provider = token_provider   # OAuth : fournit un jeton d'accès valide
         self._folders_cache = None
         self._conns = {"sync": _Conn(), "act": _Conn(), "meta": _Conn()}
+        self._deep = {}                        # dossier → heure de la dernière relecture en profondeur
         self._tree_cache = None
         self._pin_dirty = False
         self._gm_seen = False
@@ -670,6 +671,19 @@ class IMAPBackend:
             pass
         conn.imap, conn.sel = None, None
 
+    def prune(self, idle=120, now=None) -> int:
+        """Ferme les connexions restées sans usage : les serveurs limitent le nombre de connexions SIMULTANÉES. N'attend jamais une opération en cours."""
+        now, n = time.time() if now is None else now, 0
+        for c in self._conns.values():
+            if c.imap is not None and now - c.ts > idle and c.lock.acquire(blocking=False):
+                try:
+                    if c.imap is not None and now - c.ts > idle:
+                        self._drop(c)
+                        n += 1
+                finally:
+                    c.lock.release()
+        return n
+
     def close(self):
         for c in self._conns.values():
             with c.lock:
@@ -735,7 +749,10 @@ class IMAPBackend:
                 un = {int(x) for x in du[0].split()} if du and du[0] else set()
                 window = sorted(set(window) | un)
             flags = {}
-            old = [u for u in uids[-300:] if u in known]                               # état relu pour tous les messages connus (lu ailleurs ?)
+            deep = unseen or time.time() - self._deep.get(real, 0) > 600       # état lu / favori relu en profondeur de temps en temps, sinon sur les plus récents
+            if deep:
+                self._deep[real] = time.time()
+            old = [u for u in uids[-(300 if deep else max(60, limit)):] if u in known]                               # état relu pour tous les messages connus (lu ailleurs ?)
             proven = self.acc.get("pin_server") is True            # capacité connue AVANT cette lecture : seule elle autorise à désépingler à distance
             for chunk in _chunks(old, 100):
                 typ, d = imap.uid("FETCH", ",".join(map(str, chunk)), "(UID FLAGS%s)" % (" X-GM-LABELS" if _has_gm(imap) else ""))

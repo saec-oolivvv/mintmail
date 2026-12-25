@@ -10,6 +10,7 @@ from ..backend import is_retryable, make_backend
 from .. import activity as AC
 from .. import pollplan as PP
 from .. import mailevents as ME
+from .. import throttle as TH
 from ..htmlsafe import reader_csp, sanitize
 from ..i18n import tr
 from ..offline import OfflineMixin
@@ -214,6 +215,9 @@ class Engine(OfflineMixin):
         self.config, self.cache = config, cache
         self._backends: Dict[str, object] = {}
         self.folder_unread: Dict[tuple, int] = {}              # (compte, dossier) → non lus annoncés par le serveur
+        self.watch_fn = None                                    # fonction(adresse) → cette machine doit-elle la surveiller ? (veille partagée, voir p2p)
+        self.signal_fn = None                                   # fonction(boîtes changées, dossiers changés) : prévient les autres machines
+        self.last_sync, self._slow, self._told = {}, {}, {}                     # compte → (heure, erreur) ; compte → heure jusqu'à laquelle ménager son serveur
         self.event_sink = None                                  # fonction(liste d'événements) : prévient vos autres machines (réseau local) tout de suite
 
     def accounts(self):
@@ -296,20 +300,40 @@ class Engine(OfflineMixin):
             def state(st):
                 if self.push_state.get(aid) != st:
                     who = self._who(aid)
-                    AC.LOG.add(AC.OK if st == "ok" else AC.WARN, (tr("Réception instantanée active : %s") % who) if st == "ok" else tr("Réception instantanée de %s : %s") % (who, st), aid)
+                    AC.LOG.add(AC.OK if st == "ok" else AC.INFO if st == PP.OTHER else AC.WARN, (tr("Réception instantanée active : %s") % who) if st == "ok"
+                               else (tr("%s : veillée par une autre de vos machines") % who) if st == PP.OTHER else tr("Réception instantanée de %s : %s") % (who, st), aid)
+                    if st == "ok" and self.push_state.get(aid) is not None:      # reconnectée, ou veille reprise à une autre machine : rattraper ce qui a été manqué
+                        self.push_state[aid] = st
+                        on_change(aid)
                 self.push_state[aid] = st
+            class Until:                                         # s'arrête à la fermeture, ou dès qu'une autre machine doit veiller
+                @staticmethod
+                def is_set():
+                    return stop.is_set() or not self.watches(aid)
+
+                @staticmethod
+                def wait(seconds):
+                    end = time.time() + seconds
+                    while time.time() < end and not Until.is_set():
+                        stop.wait(min(3.0, max(0.05, end - time.time())))
+                    return Until.is_set()
             while not stop.is_set():
+                if not self.watches(aid):                        # une autre de vos machines veille : aucune connexion d'ici
+                    state(PP.OTHER)
+                    stop.wait(5)
+                    continue
                 try:
                     be = self.backend(aid)
                     if getattr(be, "demo", False) or not hasattr(be, "watch"):
                         return
                     try:
-                        be.watch(lambda: on_change(aid), stop, state)
+                        be.watch(lambda: on_change(aid), Until, state)
                     except TypeError:                                # moteur sans suivi d'état (démonstration, tests)
-                        be.watch(lambda: on_change(aid), stop)
+                        be.watch(lambda: on_change(aid), Until)
                 except Exception as e:
                     state("erreur : %s" % str(e)[:80])
-                stop.wait(max(30, int(getattr(be, "cooldown_left", lambda: 0)())))      # mot de passe absent, réseau coupé, frein anti-blocage… : on réessaie plus tard
+                if not stop.is_set() and self.watches(aid):
+                    Until.wait(max(30, int(getattr(be, "cooldown_left", lambda: 0)())))      # mot de passe absent, réseau coupé, frein anti-blocage… : on réessaie plus tard
         for acc in self.accounts():
             if not acc.get("demo"):
                 t = threading.Thread(target=run, args=(acc["id"],), daemon=True)
@@ -322,7 +346,56 @@ class Engine(OfflineMixin):
         st = getattr(self, "push_state", {})
         if not st:
             return tr("Réception instantanée : inactive")
-        return tr("Réception instantanée :") + "\n" + "\n".join("%s %s" % ("✔" if v == "ok" else "✖", names.get(k, k) + ("" if v == "ok" else " — " + v)) for k, v in sorted(st.items()))
+        return tr("Réception instantanée :") + "\n" + "\n".join("%s %s" % ("✔" if v in ("ok", PP.OTHER) else "✖", names.get(k, k) + ("" if v == "ok" else " — " + (tr("veillée par une autre de vos machines") if v == PP.OTHER else v))) for k, v in sorted(st.items()))
+
+    # -- veille partagée : une seule machine surveille chaque adresse, les autres attendent son signal
+    def watches(self, aid) -> bool:
+        acc = next((a for a in self.accounts() if a["id"] == aid), None)
+        try:
+            return acc is None or self.watch_fn is None or bool(self.watch_fn(acc.get("email", "")))
+        except Exception:
+            return True
+
+    def able(self):
+        """Adresses que cette machine relève sans erreur : seules celles-là peuvent lui être confiées."""
+        return [a["email"] for a in self.accounts() if not a.get("demo") and a.get("email") and not self.last_sync.get(a["id"], (0, ""))[1]]
+
+    def ids_of(self, emails):
+        want = {str(e).lower() for e in emails or ()}
+        return [a["id"] for a in self.accounts() if (a.get("email") or "").lower() in want]
+
+    def tell(self, changed=(), folders=()):
+        """Prévient les autres machines des boîtes (identifiants de compte) qui viennent de changer, si c'est bien à nous de les surveiller."""
+        if self.signal_fn is None:
+            return
+        mail = {a["id"]: a.get("email", "") for a in self.accounts()}
+        pick = lambda ids: [mail[i] for i in ids if mail.get(i) and self.watches(i)]
+        c, f = pick(changed), pick(folders)
+        if c or f:
+            for i in changed:
+                self._told[i] = time.time()
+            self.signal_fn(c, f)
+
+    def due(self, now=None):
+        """Comptes dont la relève complète de contrôle est arrivée à échéance."""
+        now = time.time() if now is None else now
+        st = getattr(self, "push_state", {})
+        out = []
+        for a in self.accounts():
+            if a.get("demo"):
+                out.append(a["id"])
+                continue
+            state = st.get(a["id"]) if self.watches(a["id"]) else PP.OTHER
+            wait = PP.interval(a, state, self.config.get("refresh_minutes"), now < self._slow.get(a["id"], 0))
+            if now - self.last_sync.get(a["id"], (0, ""))[0] >= wait:
+                out.append(a["id"])
+        return out
+
+    def rest(self):
+        """Ferme les connexions inutilisées (en fond) ; plus vite pour les boîtes veillées ailleurs."""
+        for aid, be in list(self._backends.items()):
+            if hasattr(be, "prune"):
+                be.prune(120 if self.watches(aid) else 45)
 
     def stop_push(self):
         ev = getattr(self, "_push_stop", None)
@@ -367,7 +440,7 @@ class Engine(OfflineMixin):
             try:
                 be = self.backend(a["id"])
             except Exception as e:
-                self.__dict__.setdefault("last_sync", {})[a["id"]] = (time.time(), str(e))
+                self.last_sync[a["id"]] = (time.time(), str(e))
                 AC.LOG.finish(key, AC.ERR, "%s : %s" % (who, e), a["id"])
                 return 0, ["%s : %s" % (who, e)]
             changed = False
@@ -405,11 +478,15 @@ class Engine(OfflineMixin):
             if n_held:
                 AC.LOG.add(AC.INFO, AC.count_text(n_held, tr("%d message supprimé ou déplacé ici : le serveur le liste encore, il n'est pas ramené"),
                                                   tr("%d messages supprimés ou déplacés ici : le serveur les liste encore, ils ne sont pas ramenés")), a["id"])
-            self.__dict__.setdefault("last_sync", {})[a["id"]] = (time.time(), errors[0].split(" : ", 1)[-1] if errors else "")      # état montré dans Paramètres → Comptes
+            self.last_sync[a["id"]] = (time.time(), errors[0].split(" : ", 1)[-1] if errors else "")      # état montré dans Paramètres → Comptes
+            if any(TH.classify(x) == TH.BUSY for x in errors):
+                self._slow[a["id"]] = time.time() + 7200                       # le serveur trouve qu'on insiste : deux heures de cadence réduite
             if not errors:
                 AC.LOG.finish(key, AC.OK, AC.sync_summary(who, n_new, n_gone, 0), a["id"])
             else:
                 AC.LOG.finish(key)
+            if changed and time.time() - self._told.get(a["id"], 0) > 20:       # trouvé par la relève de contrôle : les autres machines l'apprennent aussi
+                self.tell(changed=[a["id"]])
             if changed and getattr(self, "on_progress", None):
                 try:
                     self.on_progress()
@@ -475,7 +552,12 @@ class Engine(OfflineMixin):
         passage (message arrivé, supprimé, déplacé, lu ailleurs). Complète IDLE (perdu, bloqué par un pare-feu, serveur sans IDLE) : le changement est vu en quelques secondes."""
         from concurrent.futures import ThreadPoolExecutor
         sigs = self.__dict__.setdefault("_live_sigs", {})
-        accounts = [a for a in self.accounts() if not a.get("demo")]
+        st, now = getattr(self, "push_state", {}), time.time()
+        full = now - self.__dict__.get("_live_full", 0) >= 170                 # les boîtes à réception instantanée ne sont revérifiées que de temps en temps
+        if full:
+            self._live_full = now
+        accounts = [a for a in self.accounts() if not a.get("demo") and self.watches(a["id"]) and now >= self._slow.get(a["id"], 0)
+                    and (full or st.get(a["id"]) != "ok")]
 
         def one(a):
             names = {"INBOX"} | {e["name"] for e in self.folder_entries(a["id"]) if e.get("special") == "sent" and e.get("selectable", True)}
@@ -525,15 +607,20 @@ class Engine(OfflineMixin):
         self.config.save()
         return sent
 
-    def sync_changed_folders(self, budget=8):
+    def sync_changed_folders(self, budget=8, only=None):
         """Tous les dossiers de toutes les boîtes (Archive, Spam, Corbeille, vos dossiers…) : interroge l'état de chacun (STATUS, léger) ; un dossier jamais lu
         ou dont l'état a changé (tri fait sur un autre poste) est relu en entier — messages récents et TOUS les non lus ; ceux partis ailleurs disparaissent d'ici.
         `budget` dossiers relus au plus par passage, pour ne pas retarder la boîte de réception : le reste suit aux passages suivants.
         Retourne True si le cache a changé."""
         sigs, changed = self.__dict__.setdefault("_folder_sigs", {}), False
+        seen, moved = self.__dict__.setdefault("_folders_seen", set()), []     # premier passage : toujours, même si une autre machine veille
         for a in self.accounts():
-            if a.get("demo"):
+            if a.get("demo") or (only is not None and a["id"] not in only) or (only is None and a["id"] in seen and not self.watches(a["id"])):
                 continue
+            if time.time() < self._slow.get(a["id"], 0) and a["id"] in seen:
+                continue
+            known = a["id"] in seen
+            seen.add(a["id"])
             prone = PP.is_prone(a)
             ents = [e for e in self.folder_entries(a["id"]) if e.get("selectable", True) and not (prone and PP.is_virtual(e.get("path") or e["name"]))]
             ents = ents[:PP.plan([a], getattr(self, "push_state", {}))["max_folders"]]
@@ -576,8 +663,12 @@ class Engine(OfflineMixin):
                 if gone:
                     self.cache.delete_many(gone)
                 changed = changed or bool(msgs or gone or flags)
+                if known and only is None and a["id"] not in moved:
+                    moved.append(a["id"])
                 if msgs or gone:
                     AC.LOG.add(AC.INFO, tr("%s — dossier %s : %d nouveau(x), %d retiré(s) du serveur") % (a.get("email") or a["id"], lg.split(":", 1)[-1], len(msgs), len(gone)), a["id"])
+        if moved:
+            self.tell(folders=moved)
         return changed
 
     def refresh_folders(self):

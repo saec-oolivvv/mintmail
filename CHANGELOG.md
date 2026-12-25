@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.0
+- Vos machines reliées se partagent la veille : une seule surveille chaque adresse et prévient les autres, qui ferment leurs connexions. Si elle s'éteint ou si une adresse lui est refusée, une autre prend le relais toute seule.
+- Relèves bien moins fréquentes : quand le serveur prévient lui-même, un contrôle tous les quarts d'heure au lieu de chaque minute ; sinon toutes les 3 minutes au plus tôt, 10 pour Gmail, Outlook et iCloud.
+- Un serveur qui signale trop de connexions est ménagé pendant deux heures ; les connexions inutilisées sont rendues au bout de deux minutes.
+- Toutes vos machines doivent passer en 1.61 pour que le partage soit complet.
+
 ## 1.60.0
 - Bandeau d'accueil au fil de l'année : quatre saisons, et Saint-Nicolas, Noël, Nouvel An (avec compte à rebours), Saint-Valentin, Pâques, 1er mai et Halloween, avec un mot dans la salutation.
 - Décors animés en douceur (neige, feuilles, feux d'artifice…), au repos après 40 secondes pour ménager la batterie ; réglables dans Paramètres → Apparence.

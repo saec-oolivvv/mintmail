@@ -445,7 +445,10 @@ def test_message_deleted_elsewhere_disappears_even_when_old_or_when_the_mailbox_
     left["INBOX"] -= {5, 90}                                             # un ancien et un récent, supprimés depuis le téléphone
     assert gone() == [5, 90]
     _m, flags, _p, _n = be.sync("inbox", known, limit=60)
-    assert 7 in flags, "l'état lu / non lu des anciens messages est relu aussi"
+    assert 7 not in flags and 80 in flags                                # relève rapprochée : seulement l'état des plus récents (moins de trafic)
+    be._deep["INBOX"] -= 601
+    _m, flags, _p, _n = be.sync("inbox", known, limit=60)
+    assert 7 in flags, "toutes les 10 minutes, l'état lu / non lu des anciens messages est relu aussi"
     F.answer = lambda self, uids: ("NO", [b"server busy"])               # refus du serveur : surtout ne pas croire la boîte vide
     try:
         be.sync("inbox", known, limit=60)

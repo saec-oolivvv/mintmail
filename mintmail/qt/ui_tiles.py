@@ -6,6 +6,7 @@ from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QListWidget, QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget
 
+from .. import pollplan as PP
 from ..i18n import tr
 from . import theme as T
 from . import ui_icons as UI
@@ -136,6 +137,8 @@ def account_state(engine, aid):
     push = getattr(engine, "push_state", {}).get(aid, "")
     if err:
         return "bad", err
+    if push == PP.OTHER:
+        return "ok", tr("Veillée par une autre de vos machines") + (" · " + time.strftime("%H:%M", time.localtime(at)) if at else "")
     if at:
         return "ok", tr("Relevée à %s") % time.strftime("%H:%M", time.localtime(at))
     if push and push != "ok":

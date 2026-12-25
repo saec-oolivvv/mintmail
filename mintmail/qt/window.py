@@ -251,6 +251,7 @@ def _make_reader(on_link, on_fail=None, force_text=False):
 class _Bridge(QObject):
     done = Signal(object)          # résultat d'une tâche de fond, remis dans le fil de l'interface
     progress = Signal(object)      # avancement d'une mise à jour (version, texte, fraction)
+    peer = Signal(object)          # une autre machine annonce un changement (veille partagée)
     p2p = Signal()                 # éléments reçus d'un autre poste à appliquer dans le fil de l'interface
     partial = Signal()             # une boîte vient de recevoir du nouveau pendant un relevé : afficher tout de suite
     mailev = Signal()              # une autre de vos machines vient d'agir sur des messages (lu, déplacé…) : rafraîchir
@@ -755,9 +756,11 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self._act(None, "", "Ctrl+-", lambda: self.zoom_reader(-OW.ZOOM_STEP))
         self._act(None, "", "Ctrl+0", lambda: self.zoom_reader(0))
         self._act(None, "", "Ctrl+B", self.toggle_rail)
+        self.bridge.peer.connect(self._on_peer)
         self.bridge.p2p.connect(self._p2p_run)
         self.bridge.mailev.connect(self._p2p_mail_refresh)
         self._push_pending = False
+        self._from_peer = set()
         self._push_accounts = set()
         self._push_timer = QTimer(self)
         self._push_timer.setSingleShot(True)
@@ -2071,6 +2074,16 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
     def _refresh_folders(self):
         self._background(self.engine.refresh_folders, "folders")
 
+    def _on_peer(self, sig):
+        """Une autre machine, qui veille pour nous, annonce des boîtes ou des dossiers changés."""
+        for aid in self.engine.ids_of(sig.get("changed")):
+            self._from_peer.add(aid)
+            self.engine._told[aid] = time.time()
+            self._on_push(aid)
+        folders = self.engine.ids_of(sig.get("folders"))
+        if folders:
+            self.run_bg(lambda: self.engine.sync_changed_folders(only=folders), lambda res, err: self._show_partial() if res and not err else None)
+
     def _on_push(self, aid):
         """Le serveur a signalé un changement sur ce compte : relevé RAPIDE de sa boîte de réception (regroupe les rafales ; reporté si une synchro est en cours)."""
         self._push_accounts.add(aid)
@@ -2084,6 +2097,9 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         """Relevé rapide : seulement la boîte de réception des comptes annoncés (règles et blocages appliqués), sans attendre la synchronisation complète."""
         aids = sorted(self._push_accounts)
         self._push_accounts = set()
+        told = [a for a in aids if a not in self._from_peer]           # annoncé par le serveur : on prévient les autres machines ; annoncé par elles : non
+        self._from_peer -= set(aids)
+        self._background(lambda: self.engine.tell(changed=told))
         if not aids:
             return
         if self._busy:
@@ -2165,9 +2181,14 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
     def _on_timer(self):
         self._tick += 1
         self._tune_polls()
+        self._background(self.engine.rest)                             # connexions inutilisées rendues au serveur
         self.refresh_btn.setToolTip(tr("Relever le courrier maintenant") + "  (Ctrl+R)\n" + self.engine.push_summary())
-        self.sync(quiet=True)
-        if self._tick % 5 == 0:
+        due = self.engine.due()                                        # contrôle de sécurité : rare quand le serveur ou une autre machine nous prévient
+        if due:
+            self.sync(quiet=True, only=due)
+        elif self.cache.ops_count():
+            self._background(self.engine.flush)                        # actions restées en attente (hors ligne)
+        if self._tick % 60 == 0:
             self._refresh_folders()
 
     def _repaint_row(self, mid):
@@ -2431,13 +2452,13 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
             self.bridge.done.emit((tag, res))
         threading.Thread(target=work, daemon=True).start()
 
-    def sync(self, quiet=False):
+    def sync(self, quiet=False, only=None):
         if self._busy:
             return
         self._busy = True
         if not quiet:
             self.status.setText(tr("Synchronisation…"))
-        self._background(lambda: (self.engine.flush(), AU.sync_and_route(self.engine), None), "sync")
+        self._background(lambda: (self.engine.flush(), AU.sync_and_route(self.engine, only=only), None), "sync")
 
     def run_bg(self, fn, cb):
         """Travail en fond puis cb(résultat, erreur) dans le fil de l'interface."""
@@ -2525,6 +2546,8 @@ def _force_exit_soon(win, delay=2.5):
     import threading
     try:
         win.engine.stop_push()
+        if win.sync_engine is not None:
+            win.sync_engine.signal(bye=True)                        # les autres machines reprennent la veille tout de suite
     except Exception:
         pass
     t = threading.Timer(delay, _hard_exit)

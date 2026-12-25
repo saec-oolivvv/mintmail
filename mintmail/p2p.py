@@ -32,6 +32,7 @@ from .i18n import tr
 PROTOCOL = 3
 MAX_LINE = 4096
 MAX_FRAME = 8 * 1024 * 1024
+WATCH_TTL = 80.0          # une machine muette depuis ce temps ne veille plus (les échanges ont lieu toutes les 30 s)
 CONN_DEADLINE = 30.0      # durée TOTALE maximale d'un échange (un pair qui goutte à goutte ne monopolise pas un emplacement)
 MAX_PEERS = 64
 MIN_SECRET = P2P_MIN_SECRET
@@ -119,6 +120,10 @@ class SyncEngine:
         self.config, self.cache, self.on_update, self.apply_cb = config, cache, on_update, apply_cb
         self.events_cb = None                           # fonction(événements, nœud) appelée à la réception d'événements de messagerie (lu, déplacé…)
         self._events = mailevents.Queue(self._deliver_events)
+        # veille partagée : par adresse, la machine allumée depuis le plus longtemps surveille le serveur et prévient les autres
+        self.able_cb = None                             # fonction() → adresses que CETTE machine sait relever en ce moment
+        self.signal_cb = None                           # fonction({"changed": [...], "folders": [...]}) à la réception d'un signal
+        self._since, self._watch = time.time(), {}      # {instance: {"since", "able", "at"}}
         self._node_id = config.get("p2p_node_id")
         if not self._node_id:
             self._node_id = secrets.token_hex(4).upper()
@@ -241,7 +246,7 @@ class SyncEngine:
             host, _, port = spec.partition(":")
             if host:
                 with self._lock:
-                    self._peers["static:" + host] = {"host": host, "port": int(port) if port.isdigit() else self._tcp_port,
+                    self._peers["static:" + spec] = {"host": host, "port": int(port) if port.isdigit() else self._tcp_port,
                                                      "last_seen": time.time()}
         for target in (self._discovery_loop, self._server_loop, self._periodic_loop):
             threading.Thread(target=target, daemon=True, name="mintmail-p2p").start()
@@ -460,8 +465,14 @@ class SyncEngine:
                     n = int(self.events_cb(msg.get("events"), node_c) or 0)
                 chan.send({"t": "ack", "n": n})
                 return
+            self._note_watch(msg.get("watch"))
+            if msg.get("t") == "signal":                      # « telle boîte a changé », ou « je m'en vais »
+                if self.signal_cb and not (msg.get("watch") or {}).get("bye"):
+                    self.signal_cb({k: [str(x)[:200].lower() for x in msg.get(k) or [] if isinstance(x, str)][:64] for k in ("changed", "folders")})
+                chan.send({"t": "ack", "n": 0})
+                return
             mine = self.local_items()
-            chan.send({"t": "items", "items": syncdata.to_wire(mine)})
+            chan.send({"t": "items", "items": syncdata.to_wire(mine), "watch": self._watch_info()})
             if msg.get("t") == "items":
                 self._merge(mine, msg.get("items"), node_c)
         except (OSError, ValueError):
@@ -494,8 +505,9 @@ class SyncEngine:
             self._write_line(f, {"t": "auth", "pc": self._mac(b"C", ns, nc, self._node_id)})
             chan = SecureChannel(f, self._key, nc.encode(), ns.encode(), initiator=True)
             mine = self.local_items()
-            chan.send({"t": "items", "items": syncdata.to_wire(mine)})
+            chan.send({"t": "items", "items": syncdata.to_wire(mine), "watch": self._watch_info()})
             reply = chan.recv()
+            self._note_watch(reply.get("watch"))
             self.last_error = ""
             self.last_sync = time.time()
             if reply.get("t") == "items":
@@ -508,6 +520,52 @@ class SyncEngine:
                 deadline.cancel()
             if sock:
                 sock.close()
+
+    # ------------------------------------------------------------------ veille partagée des boîtes
+    def _watch_info(self, bye=False) -> dict:
+        try:
+            able = [] if bye else sorted({str(x).lower() for x in (self.able_cb() if self.able_cb else [])})[:64]
+        except Exception:
+            able = []
+        return {"id": self._instance, "since": round(self._since, 3), "able": able, "bye": bool(bye)}
+
+    def _note_watch(self, info) -> None:
+        """Retient ce qu'une autre machine sait relever. Une version plus ancienne n'en dit rien : elle n'est jamais choisie pour veiller."""
+        if not isinstance(info, dict) or not re.fullmatch(r"[0-9a-f]{8}", str(info.get("id", ""))) or info["id"] == self._instance:
+            return
+        with self._lock:
+            if info.get("bye"):
+                self._watch.pop(info["id"], None)
+            elif isinstance(info.get("since"), (int, float)) and isinstance(info.get("able"), list) and (info["id"] in self._watch or len(self._watch) < MAX_PEERS):
+                self._watch[info["id"]] = {"since": float(info["since"]), "able": {str(x).lower() for x in info["able"][:64]}, "at": time.time()}
+
+    def watches(self, email: str) -> bool:
+        """Cette machine doit-elle surveiller cette adresse ? Oui si elle est seule, ou allumée depuis plus longtemps que les autres machines capables de le faire."""
+        if not self._running or not self.can_run():
+            return True
+        me, email, now = (self._since, self._instance), (email or "").lower(), time.time()
+        with self._lock:
+            return not any((w["since"], i) < me for i, w in self._watch.items() if now - w["at"] < WATCH_TTL and email in w["able"])
+
+    def others(self) -> int:
+        """Nombre d'autres machines qui partagent la veille en ce moment."""
+        now = time.time()
+        with self._lock:
+            return sum(1 for w in self._watch.values() if now - w["at"] < WATCH_TTL)
+
+    def signal(self, changed=(), folders=(), bye=False) -> None:
+        """Prévient les autres machines, en fond : boîtes changées, dossiers changés, ou départ (elles reprennent la veille tout de suite)."""
+        if not self._running or not self.can_run() or not (bye or self.others()):
+            return
+        with self._lock:
+            peers = list(self._peers.values())
+        frame = {"t": "signal", "changed": sorted(changed), "folders": sorted(folders), "watch": self._watch_info(bye)}
+        threads = [threading.Thread(target=self._send_frame, args=(p, frame), daemon=True) for p in peers]
+        for t in threads:
+            t.start()
+        if bye:                                          # à la fermeture : laisser partir le message, sans retenir la fenêtre
+            for t in threads:
+                t.join(0.8)
 
     # ------------------------------------------------------------------ événements de messagerie
     def push_events(self, events) -> None:
@@ -525,6 +583,13 @@ class SyncEngine:
             t.join(12)
 
     def _send_events(self, peer: Dict[str, Any], events) -> bool:
+        ok = self._send_frame(peer, {"t": "events", "events": events})     # une machine plus ancienne répond par ses réglages : sans importance
+        if ok:
+            self.stats["events_sent"] = self.stats.get("events_sent", 0) + len(events)
+        return ok
+
+    def _send_frame(self, peer: Dict[str, Any], frame: dict) -> bool:
+        """Envoie un message court à une machine, sur un canal authentifié et chiffré."""
         sock = deadline = None
         try:
             sock = socket.create_connection((peer["host"], int(peer["port"])), timeout=3.0)
@@ -541,9 +606,8 @@ class SyncEngine:
                 return False
             self._write_line(f, {"t": "auth", "pc": self._mac(b"C", ns, nc, self._node_id)})
             chan = SecureChannel(f, self._key, nc.encode(), ns.encode(), initiator=True)
-            chan.send({"t": "events", "events": events})
-            chan.recv()                                        # « ack » (une machine plus ancienne répond par ses réglages : sans importance)
-            self.stats["events_sent"] = self.stats.get("events_sent", 0) + len(events)
+            chan.send(frame)
+            chan.recv()                                        # accusé de réception
             return True
         except (OSError, ValueError):
             return False

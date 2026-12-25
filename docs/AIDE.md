@@ -434,6 +434,10 @@ Paramètres → Agenda (Google / CalDAV), section CalDAV : adresse du calendrier
 
 ## Synchronisation entre vos machines
 
+### Une seule machine veille pour toutes
+
+Quand vos machines sont reliées, une seule surveille chaque adresse : celle qui est allumée depuis le plus longtemps. Les autres ferment leurs connexions et attendent son signal, par le canal chiffré. Elles vont alors chercher le nouveau message, une seule fois. Si la machine qui veille s'éteint, une autre reprend en une minute environ, tout de suite si MintMail y est fermé normalement. Si une adresse est refusée chez elle, une autre s'en charge. Paramètres → Comptes l'indique : « Veillée par une autre de vos machines ». Toutes vos machines doivent avoir la version 1.61 ou plus récente ; une machine plus ancienne continue de relever de son côté.
+
 ### Principe
 
 MintMail synchronise automatiquement vos réglages entre vos ordinateurs, sans serveur ni compte : détection sur le réseau local, échange chiffré et authentifié. Synchronisés : comptes (avec mots de passe ou jetons OAuth), signatures, IA (fournisseur, modèle, clé), modèles de réponse, règles, blocages et spam, recherches enregistrées, identités d'envoi, contacts, apparence, gestes, conversations, CalDAV. Non synchronisés : le courrier lui-même (chaque machine le lit sur le serveur), la taille de fenêtre, la disposition, le zoom, les dossiers repliés, vos habitudes de rangement.
@@ -476,7 +480,7 @@ Si le message ne s'affiche pas (cadre blanc), MintMail le détecte seul après d
 
 ### Erreurs 429 / quotas (Gmail…)
 
-Gmail limite le nombre de connexions simultanées (15 par compte, toutes machines et applications confondues), le débit et le nombre de requêtes. MintMail ralentit donc tout seul : veille légère toutes les 20 s si la réception instantanée est active (8 s sinon), doublée pour Gmail ; passage sur tous les dossiers toutes les 90 s (4 min pour Gmail), sans les vues « Tous les messages / Important / Suivis » qui doublent d'autres dossiers. Sur une réponse 429 ou « trop de connexions », MintMail attend 30 s, 1, 2, 5 puis 10 min avant de réessayer, et le dit dans le journal d'activité. Si vous lisez la même boîte sur plusieurs machines, la limite se partage : ce sont autant de connexions pour Google.
+Gmail limite le nombre de connexions simultanées (15 par compte, toutes machines et applications confondues), le débit et le nombre de requêtes. MintMail ralentit donc tout seul : quand le serveur prévient lui-même, une relève de contrôle tous les quarts d'heure suffit ; passage sur les autres dossiers toutes les 5 à 10 minutes. Sur une réponse 429 ou « trop de connexions », MintMail attend 30 s, 1, 2, 5 puis 10 min avant de réessayer, et le dit dans le journal d'activité. Si vous lisez la même boîte sur plusieurs machines, la limite se partage : ce sont autant de connexions pour Google.
 
 ### Blocage « trop de tentatives »
 
@@ -492,7 +496,7 @@ Un message dont l'envoi échoue à cause du réseau est conservé et réessayé 
 
 ### Réception en temps réel
 
-MintMail utilise IMAP IDLE : les nouveaux messages arrivent en quelques secondes, avec une notification de bureau (désactivable). Une actualisation complète a lieu toutes les N minutes (Apparence, 1 à 60) ou à la demande (Ctrl+R). Tous les dossiers de toutes les boîtes (Archive, Spam, Corbeille, vos dossiers) sont lus en fond au démarrage (messages récents et tous les non lus), puis relevés toutes les ~20 secondes : un tri fait sur un autre poste y apparaît presque aussitôt.
+MintMail utilise IMAP IDLE : les nouveaux messages arrivent en quelques secondes, avec une notification de bureau (désactivable). Une actualisation complète a lieu toutes les N minutes (Apparence, 1 à 60) ou à la demande (Ctrl+R). Tous les dossiers de toutes les boîtes (Archive, Spam, Corbeille, vos dossiers) sont lus en fond au démarrage (messages récents et tous les non lus), puis relevés toutes les 5 à 10 minutes. Un tri fait dans MintMail sur une autre de vos machines reliées y apparaît aussitôt.
 
 ### Performances
 

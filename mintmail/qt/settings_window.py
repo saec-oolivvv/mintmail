@@ -581,7 +581,7 @@ class SettingsDialog(QDialog):
             c.setChecked(bool(self.cfg.get(key)))
             c.toggled.connect(lambda v, k=key: self._set(k, bool(v)))
             form.addRow("", c)
-        for key, label, lo, hi in (("refresh_minutes", tr("Actualiser toutes les (min)"), 1, 120), ("undo_seconds", tr("Délai d'annulation d'envoi (s)"), 0, 30)):
+        for key, label, lo, hi in (("refresh_minutes", tr("Relever les boîtes sans réception instantanée toutes les (min)"), 1, 120), ("undo_seconds", tr("Délai d'annulation d'envoi (s)"), 0, 30)):
             sp = QSpinBox()
             sp.setRange(lo, hi)
             sp.setValue(int(self.cfg.get(key) or lo))

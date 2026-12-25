@@ -83,6 +83,7 @@ class Be:
         return [Message(id="a1-9", account="a1", folder="inbox", uid=9), Message(id="a1-10", account="a1", folder="inbox", uid=10)], {}, None, 0
 
 
+@testenv.alone
 class SyncEng:
     sync = V.Engine.sync
     pending_ids = V.Engine.pending_ids
@@ -98,6 +99,7 @@ def test_a_message_moved_here_but_not_yet_on_the_server_is_not_brought_back():
     assert e.cache.up == ["a1-10"]                              # a1-9 : déplacement en attente, il ne revient pas dans la boîte de réception
 
 
+@testenv.alone
 class LiveEng:
     live_check = V.Engine.live_check
 
