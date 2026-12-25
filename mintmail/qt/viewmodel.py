@@ -414,7 +414,7 @@ class Engine(OfflineMixin):
         """Ferme les connexions inutilisées (en fond) ; plus vite pour les boîtes veillées ailleurs."""
         for aid, be in list(self._backends.items()):
             if hasattr(be, "prune"):
-                be.prune(120 if self.watches(aid) else 45)
+                be.prune(40, act=120 if self.watches(aid) else 45)       # les contrôles périodiques ne laissent pas de seconde connexion ouverte
 
     def stop_push(self):
         ev = getattr(self, "_push_stop", None)

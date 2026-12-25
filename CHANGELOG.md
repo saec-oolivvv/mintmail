@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.62.1
+- Corrigé : cliquer « Boîte de réception » (ou tout autre dossier déjà choisi) alors qu'un message est ouvert ramène à la liste, au lieu de laisser le message affiché.
+- Moins de connexions ouvertes chez vos fournisseurs : celles des contrôles périodiques sont refermées bien plus tôt.
+
 ## 1.62.0
 - Clic droit → Classer : tous les messages d'un expéditeur, de son domaine, du même objet ou d'une conversation, dans un dossier créé au besoin, avec sous-dossiers par année, par mois ou par expéditeur. Le nombre de messages s'affiche avant de valider.
 - Les prochains messages se classent tout seuls et restent toujours visibles dans « Non lus », avec alerte et son, même si une autre règle voulait les marquer lus.

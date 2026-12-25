@@ -672,10 +672,12 @@ class IMAPBackend:
             pass
         conn.imap, conn.sel = None, None
 
-    def prune(self, idle=120, now=None) -> int:
-        """Ferme les connexions restées sans usage : les serveurs limitent le nombre de connexions SIMULTANÉES. N'attend jamais une opération en cours."""
-        now, n = time.time() if now is None else now, 0
-        for c in self._conns.values():
+    def prune(self, idle=120, now=None, act=None) -> int:
+        """Ferme les connexions restées sans usage : les serveurs limitent le nombre de connexions SIMULTANÉES. N'attend jamais une opération en cours.
+        act : délai propre à la connexion des actions (supprimer, déplacer…), gardée plus longtemps pour rester vive."""
+        now, n, base = time.time() if now is None else now, 0, idle
+        for kind, c in self._conns.items():
+            idle = act if kind == "act" and act is not None else base
             if c.imap is not None and now - c.ts > idle and c.lock.acquire(blocking=False):
                 try:
                     if c.imap is not None and now - c.ts > idle:

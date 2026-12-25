@@ -1084,8 +1084,10 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         return it.data(AccountRole) if it.data(KindRole) in ("folder", "acctview") and it.data(AccountRole) else "all"
 
     def _nav_clicked(self, it):
-        if it is None or it.data(KeyRole) is None or self._scope_of(it) == self.account:
+        if it is None or it.data(KeyRole) is None:
             return
+        if self._scope_of(it) == self.account and (getattr(self, "shown", None) is None or self.config.get("layout") != "list"):
+            return                                             # déjà traité par _view_changed ; en liste seule, recliquer le dossier ferme le message ouvert
         self.account, self.current, self._kept = self._scope_of(it), None, set()
         self.view_key = it.data(KeyRole)
         self.reload()
