@@ -218,7 +218,10 @@ def _make_reader(on_link, on_fail=None, force_text=False):
                         blanks[0] += 1
                         if blanks[0] >= 2 and on_fail:             # deux messages de suite avec du texte, mais rien d'affiché : le lecteur complet ne marche pas ici
                             on_fail(tr("page vide"))
-                view.page().toPlainText(got)
+                try:
+                    view.page().toPlainText(got)
+                except RuntimeError:                                 # fenêtre fermée entre-temps
+                    pass
 
             def show(html):
                 view.setHtml(html, QUrl("about:blank"))
@@ -497,6 +500,18 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.snooze_pill.clicked.connect(lambda: self.select_view("snoozed"))
         self.snooze_pill.hide()
         ll.addWidget(self.list, 1)
+        self.older_btn = QPushButton("↓  " + tr("Charger les messages plus anciens"))
+        self.older_btn.setObjectName("chip")
+        self.older_btn.setCursor(Qt.PointingHandCursor)
+        self.older_btn.clicked.connect(self.load_older)
+        self.older_btn.hide()
+        self._list_limit, self._older_done, self._older_busy = 400, set(), False
+        orow = QHBoxLayout()
+        orow.setContentsMargins(16, 4, 16, 8)
+        orow.addStretch(1)
+        orow.addWidget(self.older_btn)
+        orow.addStretch(1)
+        ll.addLayout(orow)
         ll.addWidget(self.snooze_pill, 0, Qt.AlignLeft)
         ll.addWidget(self.empty, 1)
 
@@ -795,10 +810,10 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         threads = vm.grouped(self.config, self.view_key, q)
         self._group_info = None
         if view == "inbox" and self.view_key == "inbox" and not q.strip():
-            msgs, gcounts, gr = vm.inbox_groups(self.cache, self.config, self.account, self.category, threads, accounts=self.engine.accounts())
+            msgs, gcounts, gr = vm.inbox_groups(self.cache, self.config, self.account, self.category, threads, limit=self._list_limit, accounts=self.engine.accounts())
             self._group_info = (gcounts, gr)
         else:
-            msgs = vm.list_view(self.cache, view, self.account, q, threads=threads)
+            msgs = vm.list_view(self.cache, view, self.account, q, limit=self._list_limit, threads=threads)
         if self.view_key == "unread" and self._kept:
             have = {m.id for m in msgs}
             for mid in self._kept - have:                   # « Non lus » : le message ouvert reste affiché jusqu'à ce qu'on passe à un autre
@@ -820,6 +835,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
             self.model.set_messages(msgs, meta, reads, lead=lead and not by_priority, sections=not by_priority, levels=levels)
         finally:
             self._reloading = False
+        self.older_btn.setVisible(not q.strip() and bool(vm.older_folder(self.view_key)) and (self.view_key, self.account) not in self._older_done
+                                  and not any(a.get("demo") for a in self.engine.accounts()))
         self.srv_btn.setVisible(bool(q.strip()) and not AW.is_ai_query(raw) and not any(a.get("demo") for a in self.engine.accounts()))
         self.update_digest_visibility()
         self.update_category_bar()
@@ -1011,6 +1028,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         if row >= 0 and self.folders.item(row).data(KeyRole) is not None:
             it = self.folders.item(row)
             self.view_key = it.data(KeyRole)
+            self._list_limit = 400
             self.account = self._scope_of(it)                  # vues = toutes les boîtes (unifiées) ; dossier d'une boîte : ses messages seulement
             self.current, self._kept = None, set()
             self.reload()
@@ -1702,19 +1720,23 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
 
     def accounts_changed(self):
         """Comptes ajoutés, modifiés ou retirés : on repart sur des serveurs neufs, on sort du mode démo et on resynchronise."""
-        for be in list(self.engine._backends.values()):
-            try:
-                be.close()
-            except Exception:
-                pass
-        self.engine._backends.clear()
+        self.engine.drop_backends()
+        if self.config.get("push") is not False:
+            self.engine.start_push(self.bridge.newmail.emit)             # la nouvelle boîte a la réception instantanée tout de suite, sans redémarrer
         if self.config["accounts"]:
             self.cache.delete_account("demo")
         self.demo_banner.setVisible(not self.config["accounts"])
         self._build_sidebar(self.view_key)
         self.reload()
-        QTimer.singleShot(200, self.sync)
+        QTimer.singleShot(200, self._sync_when_free)
         QTimer.singleShot(1500, self._refresh_folders)
+
+    def _sync_when_free(self):
+        """Relève dès que celle en cours est finie (sinon une adresse ajoutée pendant une relève attendait la suivante)."""
+        if self._busy:
+            QTimer.singleShot(500, self._sync_when_free)
+        else:
+            self.sync()
 
     # ------------------------------------------------------------ rédaction
     def compose(self, **kw):
@@ -1844,6 +1866,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
                 return self.print_message(pdf=(key == "print_pdf"))
             if key == "resend":
                 return self.resend(m)
+            if key in ("source", "forward_eml"):
+                return self.show_source(m) if key == "source" else self.forward_as_file(m)
             if key == "copy_md":
                 return self.copy_markdown(m)
             if key == "move":
@@ -2444,9 +2468,19 @@ def _force_exit_soon(win, delay=2.5):
     t.start()
 
 
+def _qt_language(app):
+    """Textes fournis par Qt (Couper, Copier, Coller, boutons Oui / Non…) dans la langue de MintMail."""
+    from PySide6.QtCore import QLibraryInfo, QTranslator
+    from .. import i18n
+    t = QTranslator(app)
+    if t.load("qtbase_" + i18n.current(), QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(t)
+
+
 def run(argv=None):
     _keyring_hint()
     app = QApplication.instance() or QApplication(list(argv if argv is not None else sys.argv))
+    _qt_language(app)
     from . import ui_svg
     ui_svg.install()                                      # rendu des logos SVG des signatures (sans QtSvg : simplement non affichés)
     if os.environ.get("MINTMAIL_QT_TRACE") == "1":         # diagnostic : affiche la pile Python à l'origine d'un message Qt (ex. « No file name specified »)

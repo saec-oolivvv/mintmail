@@ -4,7 +4,7 @@ import datetime
 import os
 import time
 
-from PySide6.QtCore import QStringListModel, Qt
+from PySide6.QtCore import QStringListModel, Qt, QTimer
 from .. import shortcuts as SC
 from PySide6.QtGui import QAction, QKeySequence, QShortcut, QTextCharFormat, QFont
 from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
@@ -18,6 +18,7 @@ from .. import priority as PR
 from . import ui_addr_complete as AD
 from . import composing as C
 from . import sigimages as SI
+from . import ui_editor as ED
 from . import ui_fetch as F
 from . import ui_icons as UI
 from . import personal as P
@@ -51,6 +52,10 @@ class ComposeWindow(QMainWindow):
         self.in_reply_to, self.references, self.draft_id = in_reply_to, references, draft_id
         self.attachments, self.body_html, self.quote_html, self.raw = list(attachments or []), body_html, quote_html, raw
         self.ai_text, self.sent, self.initial = ai_suggested_text, False, None
+        old = self.engine.cache.get(draft_id) if draft_id else None
+        self.server_draft = old if old is not None and old.uid > 0 else None      # brouillon venu du serveur : remplacé ou retiré à la fin, jamais écrasé en local
+        if self.server_draft is not None:
+            self.draft_id = None
         self.setWindowTitle(tr("Nouveau message"))
         self.resize(860, 720)
         self.setMinimumSize(620, 480)
@@ -136,7 +141,9 @@ class ComposeWindow(QMainWindow):
         for edit in (self.to, self.cc, self.bcc):
             AD.AddressCompleter(edit, self.engine.cache)
         _warm_contacts(self.engine.cache)
-        self.editor = QTextEdit()
+        self.setAcceptDrops(True)
+        self.editor = ED.Editor(self.engine.config, self.engine.config.get("ai_lang", "fr"))
+        self.editor.files.connect(self.add_files)
         self.editor.setObjectName("composeeditor")
         self.editor.setAcceptRichText(True)
         self.editor.setFrameShape(QFrame.NoFrame)
@@ -326,6 +333,10 @@ class ComposeWindow(QMainWindow):
                 self.initial = C.body_of_qt_html(self.editor.toHtml())
         F.prefetch_async(raw_initial, images_ready)
         self._refresh_atts()
+        self._autosaved = None
+        self._auto = QTimer(self)                                     # filet de sécurité : une coupure ne fait plus perdre le texte
+        self._auto.timeout.connect(self._autosave)
+        self._auto.start(20000)
         (self.subject if to else self.to).setFocus()
         self.show()
 
@@ -492,6 +503,19 @@ class ComposeWindow(QMainWindow):
     # -- pièces jointes
     def _attach(self):
         files, _ = QFileDialog.getOpenFileNames(self, tr("Joindre un fichier"))
+        self.add_files(files)
+
+    def dragEnterEvent(self, ev):
+        if ED.local_files(ev.mimeData()):
+            ev.acceptProposedAction()
+
+    def dropEvent(self, ev):
+        paths = ED.local_files(ev.mimeData())
+        if paths:
+            ev.acceptProposedAction()
+            self.add_files(paths)
+
+    def add_files(self, files):
         for p in files:
             if p not in self.attachments:
                 self.attachments.append(p)
@@ -564,9 +588,10 @@ class ComposeWindow(QMainWindow):
         if not self.subject.text().strip():
             if QMessageBox.question(self, tr("Nouveau message"), tr("Envoyer ce message sans objet ?")) != QMessageBox.Yes:
                 return
-        acc, ident = self._account_ident()
-        out = C.build_outgoing(acc, ident, self.to.text(), self.cc.text(), self.bcc.text(), self.subject.text(), self._body(), self.attachments,
-                               self.in_reply_to, self.references)
+        if C.forgotten_attachment(self._body(), self.subject.text(), self.attachments):
+            if QMessageBox.question(self, tr("Nouveau message"), tr("Votre message parle d'une pièce jointe, mais il n'y en a pas. L'envoyer quand même ?")) != QMessageBox.Yes:
+                return
+        out = self._outgoing()
         out.request_receipt = bool(self.receipt_btn and self.receipt_btn.isChecked())
         out.priority = int(getattr(self, "priority", 0))
         out.pgp_sign = bool(self.pgp_sign and self.pgp_sign.isChecked())
@@ -576,8 +601,7 @@ class ComposeWindow(QMainWindow):
             self.engine.cache.contacts_remember([self.to.text(), self.cc.text(), self.bcc.text()])        # le destinataire sera proposé la prochaine fois
         except Exception:
             pass
-        if self.draft_id:
-            self.engine.cache.delete(self.draft_id)
+        self._forget_draft()
         self.main.queue_send(out, delay, scheduled)
         self.close()
 
@@ -591,18 +615,48 @@ class ComposeWindow(QMainWindow):
         self.prio_btn.setText(tr("Priorité : %s") % PR.label(level))
         self.prio_btn.setToolTip(tr("Priorité du message : le destinataire verra une marque d'urgence si son logiciel le permet"))
 
-    def _discard(self):
-        self.sent = True
+    def _outgoing(self):
+        acc, ident = self._account_ident()
+        return C.build_outgoing(acc, ident, self.to.text(), self.cc.text(), self.bcc.text(), self.subject.text(), self._body(), self.attachments,
+                                self.in_reply_to, self.references)
+
+    def _forget_draft(self):
+        """Message envoyé ou abandonné : plus de brouillon, ni ici ni sur le serveur."""
         if self.draft_id:
             self.engine.cache.delete(self.draft_id)
-            self.main.reload()
+        if self.server_draft is not None:
+            old, self.server_draft = self.server_draft, None
+            self.engine.cache.delete(old.id)
+            self.main.run_bg(lambda: self.engine.drop_draft(old), lambda _r, _e: None)
+
+    def _discard(self):
+        self._discard_quiet()
         self.close()
 
-    def _save(self):
+    def _save_local(self):
         acc, _ident = self._account_ident()
-        C.save_draft(self.engine.cache, acc, self.draft_id, self.to.text(), self.cc.text(), self.subject.text(), self._body(), self.attachments,
-                     self.in_reply_to, self.references)
+        self.draft_id = C.save_draft(self.engine.cache, acc, self.draft_id, self.to.text(), self.cc.text(), self.subject.text(), self._body(), self.attachments,
+                                     self.in_reply_to, self.references, bcc=self.bcc.text())
+
+    def _autosave(self):
+        if self.sent or not self._dirty():
+            return
+        now = (self.to.text(), self.cc.text(), self.bcc.text(), self.subject.text(), self._body(), tuple(self.attachments))
+        if now != self._autosaved:
+            self._autosaved = now
+            self._save_local()
+
+    def _save(self):
+        """Brouillon enregistré ici tout de suite, puis rangé sur le serveur : il se retrouve dans Spark, sur le téléphone, partout."""
+        self._save_local()
         self.main.reload()
+        main, out, did, old = self.main, self._outgoing(), self.draft_id, self.server_draft
+
+        def done(ok, err):
+            if err:
+                main.say("⚠ " + tr("Brouillon gardé sur cet ordinateur seulement : %s") % str(err)[:100])
+            main.reload()
+        main.run_bg(lambda: main.engine.push_draft(out, did, old), done)
 
     def closeEvent(self, ev):
         if self.sent or not self._dirty():
@@ -626,6 +680,5 @@ class ComposeWindow(QMainWindow):
 
     def _discard_quiet(self):
         self.sent = True
-        if self.draft_id:
-            self.engine.cache.delete(self.draft_id)
-            self.main.reload()
+        self._forget_draft()
+        self.main.reload()

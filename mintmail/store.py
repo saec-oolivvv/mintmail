@@ -63,6 +63,7 @@ DEFAULTS = {
     "density": "comfortable", "load_images": False, "notifications": True, "sound_receive": True, "sound_send": True,
     "refresh_minutes": 5, "undo_seconds": 6, "width": 1280, "height": 800,
     "folders": {}, "collapsed_folders": [], "style": "aurora", "design_v2": False,
+    "spellcheck": True, "spell_words": [],
     "ui_lang": "auto", "update_check": True, "update_repo": "saec-oolivvv/mintmail", "update_last_check": 0, "update_etag": "", "update_seen": "", "update_available": None, "update_snooze_until": 0, "update_snooze_version": "", "update_last_result": "", "open_today_on_start": False, "pins_pushed": [], "threads": True, "translate_offer": True, "shortcuts": {}, "integrations": {}, "receipt_request": False, "receipt_notify": True, "receipt_reply": "ask", "inbox_grouping": True, "group_modes": {}, "tasks": [], "ai_prepare_drafts": False, "gcal": {}, "ai_provider": "nvidia", "oauth_clients": {}, "caldav": {}, "identities": [], "contacts": {}, "absence": {}, "absence_log": {},
     "last_view": "inbox", "layout": "list", "layout_spark": False, "info_column": True, "arrows_highlight": True, "notify_mode": "all", "notify_off_accounts": [], "vips": [], "quiet_enabled": False, "quiet_from": "22:00", "quiet_to": "07:00", "pos_cols": 420, "pos_bottom": 300,
     "side_width": 230, "zoom": 1.0,

@@ -36,6 +36,9 @@ class Message:
     importance: int = 0           # importance posée par l'expéditeur (X-Priority / Importance) : 1 haute, 0 normale, -1 basse
     security: str = ""            # état PGP/MIME affiché dans le lecteur (« ✔ Signature valide », « 🔒 Chiffré »…) ; vide : message ordinaire
 
+    bcc: str = ""                 # destinataires cachés d'un brouillon (jamais présents dans un message reçu)
+    in_reply_to: str = ""         # message auquel répond un brouillon rangé sur le serveur
+
     light = False   # True : version allégée (sans corps) issue de la liste — jamais réécrite en base
 
     @property

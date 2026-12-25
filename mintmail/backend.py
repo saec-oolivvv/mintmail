@@ -285,7 +285,8 @@ def parse_message(raw, account, logical, real_folder, uid, flags):
         receipt_for=receipt_for, receipt_request=receipts.requested_address(em),
         message_id=message_id, references=references, unsubscribe=str(em.get("List-Unsubscribe", "") or ""),
         unsub_post="one-click" in str(em.get("List-Unsubscribe-Post", "") or "").lower(),
-        thread_id=thread_key(message_id, references, subject), invite=invite, security=security, auto=_is_auto(em), importance=PR.from_headers(em))
+        thread_id=thread_key(message_id, references, subject), invite=invite, security=security, auto=_is_auto(em), importance=PR.from_headers(em),
+        bcc=str(em.get("Bcc", "") or "") if logical == "drafts" else "", in_reply_to=str(em.get("In-Reply-To", "") or "").strip())
 
 
 def _is_auto(em) -> bool:
@@ -714,7 +715,7 @@ class IMAPBackend:
             return "SMTP : %s" % e
 
     def sync(self, logical, known, limit=60, on_batch=None, unseen=False):
-        """Retourne (nouveaux messages, {uid: (non lu, favori)}, uids présents, uid minimum).
+        """Retourne (nouveaux messages, {uid: (non lu, favori)}, uids présents, 0).
         Les nouveaux messages arrivent par lots, les plus récents d'abord (on_batch).
         unseen=True (dossiers de rangement) : ne télécharge que les NON LUS pas encore connus ; l'état des messages connus est relu."""
         def fn(conn):
@@ -722,16 +723,19 @@ class IMAPBackend:
             real = self._resolve(imap, logical)
             if not real:
                 return [], {}, None, 0
+            conn.sel = None                                         # rouvrir à chaque relevé : sur un dossier resté ouvert, des serveurs (Gmail) répondent avec l'ancienne liste
             self._select(conn, real, readonly=True)
             typ, data = imap.uid("SEARCH", None, "UNDELETED")      # un message marqué « supprimé » mais pas encore effacé n'est plus montré (sinon il revient)
-            uids = [int(x) for x in data[0].split()] if data and data[0] else []
+            if typ != "OK":
+                raise BackendError(tr("Dossier introuvable : %s") % real)      # un refus n'est pas une boîte vide : ne rien retirer
+            uids = sorted(int(x) for x in data[0].split()) if data and data[0] else []
             window = uids[-limit:]
             if unseen:
                 typ, du = imap.uid("SEARCH", None, "UNSEEN", "UNDELETED")
                 un = {int(x) for x in du[0].split()} if du and du[0] else set()
                 window = sorted(set(window) | un)
             flags = {}
-            old = [u for u in (uids[-300:] if unseen else window) if u in known]       # unseen : état relu pour tous les messages connus (lu ailleurs ?)
+            old = [u for u in uids[-300:] if u in known]                               # état relu pour tous les messages connus (lu ailleurs ?)
             proven = self.acc.get("pin_server") is True            # capacité connue AVANT cette lecture : seule elle autorise à désépingler à distance
             for chunk in _chunks(old, 100):
                 typ, d = imap.uid("FETCH", ",".join(map(str, chunk)), "(UID FLAGS%s)" % (" X-GM-LABELS" if _has_gm(imap) else ""))
@@ -752,9 +756,7 @@ class IMAPBackend:
                 msgs += batch
                 if on_batch and batch:
                     on_batch(batch)
-            if unseen:
-                return msgs, flags, set(uids), 0                   # liste COMPLÈTE : un message supprimé ou déplacé ailleurs disparaît du cache
-            return msgs, flags, set(window), (window[0] if window else 0)
+            return msgs, flags, set(uids), 0                       # liste COMPLÈTE : un message supprimé ou déplacé ailleurs disparaît du cache, même ancien
         return self._run("sync", fn)
 
     def _fetch_batch(self, imap, chunk, logical, real):
@@ -1068,15 +1070,21 @@ class IMAPBackend:
         except (OSError, smtplib.SMTPException, oauth.OAuthError) as e:
             raise BackendError(tr("Envoi impossible : %s") % e, retryable=True)
 
-    def send(self, out):
+    def _mime(self, out, draft=False):
+        """Message complet à envoyer, ou à ranger dans les brouillons (champs encore incomplets acceptés, Cci gardé)."""
         a = self.acc
         em = EmailMessage()
         from_email = out.from_email or a["email"]
         from_name = out.from_name if out.from_email else a.get("name", "")
         em["From"] = formataddr((from_name, from_email)) if from_name else from_email
-        em["To"], em["Subject"] = out.to, out.subject
-        if out.cc:
-            em["Cc"] = out.cc
+        for name, value in (("To", out.to), ("Cc", out.cc), ("Bcc", out.bcc if draft else "")):
+            if value or (name == "To" and not draft):
+                try:
+                    em[name] = value
+                except Exception:                                    # brouillon : adresse à moitié tapée
+                    if not draft:
+                        raise
+        em["Subject"] = out.subject
         em["Date"] = formatdate(localtime=True)
         em["Message-ID"] = make_msgid(domain=from_email.split("@")[-1])
         if getattr(out, "auto_reply", False):
@@ -1100,9 +1108,60 @@ class IMAPBackend:
             mt, st = ctype.split("/", 1)
             try:
                 with open(path, "rb") as f:
-                    em.add_attachment(f.read(), maintype=mt, subtype=st, filename=os.path.basename(path))
+                    data = f.read()
+                if mt in ("message", "multipart"):                   # message joint (.eml) : transmis tel quel, octet pour octet
+                    mt, st = "application", "octet-stream"
+                em.add_attachment(data, maintype=mt, subtype=st, filename=os.path.basename(path))
             except OSError as e:
                 raise BackendError(tr("Pièce jointe illisible (%s) : %s") % (os.path.basename(path), e.strerror or e))     # rien n'est envoyé sans elle
+        return em, from_email
+
+    def save_draft(self, out) -> bool:
+        """Range le brouillon dans le dossier Brouillons du serveur (visible depuis le téléphone). False : pas de dossier Brouillons."""
+        em, _from = self._mime(out, draft=True)
+        raw = em.as_bytes(policy=email.policy.SMTP)
+
+        def fn(conn):
+            real = self._resolve(conn.imap, "drafts")
+            if not real:
+                return False
+            _ok(conn.imap.append(_q(real), "(\\Draft \\Seen)", imaplib.Time2Internaldate(time.time()), raw), tr("Copie refusée par le serveur"))
+            return True
+        return self._run("act", fn)
+
+    def fetch_raw(self, msg) -> bytes:
+        """Message d'origine, octet pour octet, sans le marquer lu."""
+        def fn(conn):
+            conn.sel = None
+            self._select(conn, msg.real_folder, readonly=True)
+            typ, d = conn.imap.uid("FETCH", str(msg.uid), "(UID BODY.PEEK[])")
+            raw = next((x[1] for x in d or [] if isinstance(x, tuple)), None)
+            if typ != "OK" or not raw:
+                raise BackendError(tr("Ce message n'est plus sur le serveur."))
+            return raw
+        return self._run("meta", fn)
+
+    def fetch_older(self, logical, known, count=60):
+        """Les `count` messages les plus récents du dossier qui ne sont pas encore ici, et combien il en restera après."""
+        def fn(conn):
+            real = self._resolve(conn.imap, logical)
+            if not real:
+                return [], 0
+            conn.sel = None
+            self._select(conn, real, readonly=True)
+            typ, data = conn.imap.uid("SEARCH", None, "UNDELETED")
+            if typ != "OK":
+                raise BackendError(tr("Dossier introuvable : %s") % real)
+            missing = [u for u in sorted((int(x) for x in data[0].split()), reverse=True) if u not in known] if data and data[0] else []
+            msgs = []
+            for chunk in _chunks(missing[:count], 10):
+                msgs += self._fetch_batch(conn.imap, chunk, logical, real)
+            return msgs, max(0, len(missing) - count)
+        return self._run("sync", fn)
+
+    def send(self, out):
+        a = self.acc
+        em, from_email = self._mime(out)
         rcpt = split_addresses(out.to) + split_addresses(out.cc) + split_addresses(out.bcc)
         if not rcpt:
             raise BackendError(tr("Aucun destinataire valide."))

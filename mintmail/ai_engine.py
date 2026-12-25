@@ -75,6 +75,11 @@ def message_text(msg: Message, limit: int) -> str:
     return t[:limit]
 
 
+def ai_useful(msg: Message) -> bool:
+    """Faux pour un message sans texte (rien à analyser) ou envoyé par une machine : son contenu n'est pas envoyé à l'IA d'office."""
+    return not msg.auto and bool(message_text(msg, 200).strip())
+
+
 # ----------------------------------------------------------------- solutions locales
 def local_priority(msg: Message) -> int:
     hay = ("%s %s" % (msg.subject, msg.snippet or msg.text[:300])).lower()
@@ -273,7 +278,7 @@ class AIEngine:
             hit = self.cache.ai_get(msg.id, "analysis")
             if hit:
                 return hit
-        if not self.service():
+        if not self.service() or not (ai_useful(msg) or (force and message_text(msg, 200).strip())):
             return local_analysis(msg, self.lang)
         prompt = (
             "Analyse cet e-mail pour l'utilisateur. Réponds uniquement par un objet JSON avec les clés : "
@@ -313,10 +318,11 @@ class AIEngine:
 
         def need(m):
             h = self.cache.ai_get(m.id, "triage")
-            return not h or (h.get("local") and have_ai)   # un tri local est affiné par l'IA dès qu'elle est active
+            return not h or (h.get("local") and have_ai and ai_useful(m))   # un tri local est affiné par l'IA dès qu'elle est active
         todo = [m for m in msgs if need(m)][:budget]
         for m in todo:   # solution locale immédiate : l'IA affinera ensuite
             out[m.id] = {"summary": "", "priority": local_priority(m), "spam": local_suspicious(m), "local": True, "reply_needed": False}
+        todo = [m for m in todo if ai_useful(m)]
         if todo and have_ai:
             items = "\n".join("%d. De: %s <%s> | Objet: %s | %s" % (
                 i, m.sender_name, m.sender_email, m.subject[:100], re.sub(r"\s+", " ", message_text(m, 200)))

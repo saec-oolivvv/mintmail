@@ -117,8 +117,9 @@ def forward_args(msg, default_account="") -> Dict:
 
 
 def draft_args(msg) -> Dict:
-    return dict(account_id=msg.account, to=msg.to, cc=msg.cc, subject=msg.subject, body_html=sanitize_html(SI.to_display(msg.html)), raw=True,
-                in_reply_to=msg.message_id, references=msg.references, attachments=[a["path"] for a in msg.attachments], draft_id=msg.id)
+    return dict(account_id=msg.account, to=msg.to, cc=msg.cc, bcc=msg.bcc, subject=msg.subject, body_html=sanitize_html(SI.to_display(msg.html)), raw=True,
+                in_reply_to=msg.in_reply_to if msg.uid > 0 else msg.message_id, references=msg.references,
+                attachments=[a["path"] for a in msg.attachments], draft_id=msg.id)
 
 
 def clean_recipients(text: str) -> str:
@@ -153,7 +154,7 @@ def build_outgoing(account, ident, to, cc, bcc, subject, body, attachments, in_r
                     in_reply_to=in_reply_to, references=references, inline=inline)
 
 
-def save_draft(cache, account, draft_id, to, cc, subject, body, attachments, in_reply_to="", references="") -> str:
+def save_draft(cache, account, draft_id, to, cc, subject, body, attachments, in_reply_to="", references="", bcc="") -> str:
     """Enregistre (ou met à jour) le brouillon dans le cache ; retourne son identifiant."""
     import os
     from ..util import html_to_text
@@ -164,8 +165,21 @@ def save_draft(cache, account, draft_id, to, cc, subject, body, attachments, in_
         id=did, account=account["id"], folder="drafts", uid=0, sender_name=account.get("name", ""), sender_email=account["email"],
         to=to, cc=cc, subject=subject or "(Sans objet)", date=time.time(), snippet=text[:150], text=text, html=clean_for_send(body), unread=False,
         attachments=[{"filename": os.path.basename(p), "path": p, "size": os.path.getsize(p) if os.path.exists(p) else 0, "mime": ""} for p in attachments],
-        message_id=in_reply_to, references=references))
+        message_id=in_reply_to, references=references, bcc=bcc))
     return did
+
+
+ATTACH_WORDS = re.compile(r"\b(ci-joints?|ci-jointes?|pi[èe]ces? jointes?|en annexe|je (?:vous |te )?joins|attached|attachments?|enclosed|bijlagen?|bijgevoegd|"
+                          r"in (?:de )?bijlage|anhang|angehängt|beigefügt|im anhang|adjunt[oa]s?)\b", re.I)
+
+
+def forgotten_attachment(body: str, subject: str, attachments) -> bool:
+    """Le texte annonce une pièce jointe mais il n'y en a pas (la citation du message d'origine et la signature ne comptent pas)."""
+    from ..util import html_to_text
+    if attachments:
+        return False
+    mine = re.sub(SIG_MARK + ".*?" + SIG_MARK, "", (body or "").split(QUOTE_MARK)[0], flags=re.S)
+    return bool(ATTACH_WORDS.search((subject if not re.match(r"\s*(re|tr|fwd?|aw)\s*:", subject or "", re.I) else "") + "\n" + html_to_text(mine)))
 
 
 def at(days, hour) -> float:

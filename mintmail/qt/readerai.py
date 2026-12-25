@@ -2,7 +2,7 @@
 Même comportement que ai_features.py / reader.py de la version GTK."""
 from typing import Dict, Optional, Tuple
 
-from ..ai_engine import local_analysis
+from ..ai_engine import ai_useful, local_analysis
 from ..i18n import tr
 from ..util import normalize_subject
 from . import assistant as AS
@@ -19,6 +19,8 @@ def state(engine, msg) -> Tuple[str, Optional[Dict]]:
     ai = AS.ai_engine(engine)
     if not ai.enabled():
         return "cta", local_analysis(msg, ai.lang)
+    if not ai_useful(msg):
+        return "ready", local_analysis(msg, ai.lang)       # sans texte ou envoyé par une machine : rien n'est envoyé à l'IA
     if not engine.config.get("ai_auto", True):
         return "idle", None
     return "load", None

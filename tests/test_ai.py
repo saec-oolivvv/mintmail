@@ -189,3 +189,57 @@ def _isolated(fn):
 for _n in [n for n in list(globals()) if n.startswith("test_")]:
     globals()[_n] = _isolated(globals()[_n])
 
+
+def test_messages_without_text_or_from_a_machine_are_not_sent_to_the_ai():
+    eng, _c = engine(lambda m: '{"summary": "ok"}')
+    empty, auto = msg("v1", "Report domain: x.be Submitter: google.com Report-ID: 1", "", "notif"), msg("v2", "Absence", "Je suis absent.")
+    auto.auto = True
+    assert eng.analyze(empty)["local"] and eng.analyze(empty, force=True)["local"] and eng.analyze(auto)["local"] and eng.calls == []
+    assert eng.analyze(auto, force=True)["summary"] == "ok" and len(eng.calls) == 1                          # demandé par la personne : oui
+    out = eng.triage([empty, msg("v3")])
+    assert set(out) == {"v1", "v3"} and len(eng.calls) == 2 and "Report domain" not in eng.calls[1][0]["content"]
+    eng.triage([empty])
+    assert len(eng.calls) == 2
+
+
+def test_missing_nvidia_model_falls_back_and_is_not_asked_again():
+    from mintmail import ai_service as A
+    AIService.call = ORIG_CALL
+    orig, seen, down = AIService._call_model, [], {"parti/modele"}
+
+    def fake(self, model, messages, max_tokens, temperature):
+        seen.append(model)
+        if model in down:
+            e = AIServiceError("404 " + model)
+            e.code = 404
+            raise e
+        if model == "refus":
+            e = AIServiceError("401")
+            e.code = 401
+            raise e
+        return model
+    AIService._call_model = fake
+    A._DOWN.clear()
+    ask = lambda model, base=None: AIService("nvapi-test", base, model).call([{"role": "user", "content": "x"}])
+    try:
+        assert ask("parti/modele") == A.DEFAULT_MODEL and seen == ["parti/modele", A.DEFAULT_MODEL]
+        assert ask("parti/modele") == A.DEFAULT_MODEL and len(seen) == 3                                    # pas redemandé tout de suite
+        assert AIService("nvapi-test", None, "parti/modele").test_connection() == ("404 parti/modele", False)  # le test dit la vérité
+        for bad, base in (("refus", None), ("parti/modele", "https://autre.example/v1")):                   # clé refusée, autre service : aucun remplaçant
+            n = len(seen)
+            try:
+                ask(bad, base)
+                assert False
+            except AIServiceError:
+                assert len(seen) == n + 1
+        down.update(A.NVIDIA_FALLBACKS)
+        A._DOWN.clear()
+        for _ in range(2):
+            try:
+                ask("parti/modele")
+                assert False
+            except AIServiceError as e:
+                assert "parti/modele" in str(e)                                                             # l'erreur nomme le modèle choisi
+    finally:
+        AIService._call_model = orig
+        A._DOWN.clear()

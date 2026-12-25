@@ -70,10 +70,10 @@ def test_sync_batches_newest_first_and_reuses_connection():
     got = [m.uid for m in res]
     assert got == sorted(got, reverse=True) and len(got) == 18 and 25 in got and 1 not in got
     assert [len(b) for b in batches] == [10, 8] and batches[0][0].uid == 25    # récents d'abord, lots de 10
-    assert set(flags) == {6, 7} and present == set(range(6, 26)) and mn == 6      # indicateurs des messages déjà connus
+    assert set(flags) == {6, 7} and present == set(range(1, 26)) and mn == 0      # indicateurs des messages déjà connus
     be.sync("inbox", {}, limit=3)
     assert len(be.made) == 1                                                   # une seule connexion pour 2 synchros
-    assert [e for e in log if isinstance(e, tuple) and e[0] == "select"].count(("select", '"INBOX"', True)) == 1  # pas de re-SELECT
+    assert [e for e in log if isinstance(e, tuple) and e[0] == "select"].count(("select", '"INBOX"', True)) == 2  # rouverte à chaque relevé : liste à jour
 
 
 def test_move_many_is_one_command():

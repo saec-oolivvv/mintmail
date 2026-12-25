@@ -125,6 +125,30 @@ def test_theme_follows_the_settings_and_the_settings_dialog_opens():
     assert not w.demo_banner.isHidden() or True
 
 
+def test_saving_an_account_never_waits_for_a_slow_server():
+    """Ajouter ou modifier une adresse pendant une relève : la fenêtre ne doit pas attendre que les serveurs aient fini."""
+    if _qt() is None:
+        return
+    import threading
+    os.environ["MINTMAIL_QT_NO_WEBENGINE"] = "1"
+    w = _window()
+    free, closed, pushed = threading.Event(), threading.Event(), []
+
+    class Slow:
+        def close(self):
+            free.wait(6)
+            closed.set()
+    w.engine._backends["lent"] = Slow()
+    w.engine.start_push = pushed.append
+    t0 = time.time()
+    w.accounts_changed()
+    took = time.time() - t0
+    assert took < 2, "fenêtre figée %.1f s" % took
+    assert "lent" not in w.engine._backends and len(pushed) == 1 and not closed.is_set()
+    free.set()
+    assert closed.wait(3)                                                     # l'ancienne connexion est bien fermée, en fond
+
+
 def test_block_sender_and_filters_tab():
     if _qt() is None:
         return

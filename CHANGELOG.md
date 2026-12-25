@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.57.0
+- Un message supprimé ou déplacé depuis un téléphone ou un autre logiciel disparaît aussi de MintMail, même s'il est ancien, et la liste est relue à neuf à chaque relève.
+- Ajouter, modifier ou retirer une adresse ne fige plus la fenêtre, et la nouvelle boîte reçoit ses messages en direct sans redémarrer.
+- « Charger les messages plus anciens » sous la liste : tout le contenu d'un dossier devient accessible, plus seulement les 60 derniers messages.
+- Brouillons rangés dans la boîte : commencés ici, finis sur le téléphone, et inversement. Copie automatique toutes les 20 secondes pendant l'écriture ; Cci gardés.
+- Orthographe soulignée pendant la frappe, suggestions au clic droit, dictionnaire personnel ; tout reste sur la machine.
+- Fichiers déposés dans la rédaction et captures d'écran collées : joints au message. Alerte quand le texte annonce une pièce jointe absente.
+- Afficher le message d'origine, l'enregistrer en .eml, ou le transférer en pièce jointe.
+- Icônes des barres d'outils dessinées en entier (seul un coin était visible) ; menus Couper, Copier, Coller dans la langue de MintMail.
+- Un message sans texte l'indique et nomme ses pièces jointes ; les rapports DMARC sont expliqués.
+- IA : un message sans texte ou envoyé par une machine n'est plus transmis d'office ; modèle NVIDIA par défaut remplacé, avec relais si un modèle est introuvable.
+
 ## 1.56.7
 - Restaurer une sauvegarde depuis MintMail ouvert : la sauvegarde est installée au lancement suivant, avant l'ouverture de la base (la remplacer pendant l'utilisation pouvait l'abîmer, et les réglages de la session écrasaient ensuite la restauration).
 - Le fichier de sauvegarde (qui contient tout votre courrier) est privé dès sa création.

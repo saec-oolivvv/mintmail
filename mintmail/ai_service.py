@@ -7,6 +7,7 @@ import ipaddress
 import json
 import socket
 import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,7 +18,11 @@ from .util import html_to_text
 from .i18n import tr
 
 DEFAULT_API_BASE = "https://integrate.api.nvidia.com/v1"
-DEFAULT_MODEL = "meta/llama-3.1-8b-instruct"
+DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+# NVIDIA retire ou suspend des modèles sans prévenir (HTTP 404 ou 410) : même service, même clé, modèle suivant
+NVIDIA_FALLBACKS = (DEFAULT_MODEL, "qwen/qwen4-35b-a3b")
+_DOWN: Dict[str, float] = {}          # modèle introuvable → heure jusqu'à laquelle on ne le redemande pas
+DOWN_FOR = 1800
 
 # fournisseurs : (libellé, endpoint par défaut, modèle par défaut, clé nécessaire)
 PROVIDERS = {
@@ -65,7 +70,8 @@ SYSTEM_PROMPT = (
 
 
 class AIServiceError(Exception):
-    """Erreur du service IA (message lisible par l'utilisateur)."""
+    """Erreur du service IA (message lisible par l'utilisateur) ; code : réponse HTTP, 0 sinon."""
+    code = 0
 
 
 def _body(message: Message, limit: int) -> str:
@@ -96,8 +102,25 @@ class AIService:
             raise AIServiceError(tr("Adresse du service IA manquante."))
         if not (self.api_base.startswith("https://") or self.local):
             raise AIServiceError(tr("L'endpoint doit utiliser HTTPS (HTTP seulement sur cette machine ou le réseau local)."))
+        models = [self.model]
+        if self.api_base == DEFAULT_API_BASE:
+            models += [m for m in NVIDIA_FALLBACKS if m != self.model]
+            up = [m for m in models if _DOWN.get(m, 0) <= time.time()]
+            models = up or models[:1]
+        first = None
+        for m in models:
+            try:
+                return self._call_model(m, messages, max_tokens, temperature)
+            except AIServiceError as e:
+                if e.code not in (404, 410):
+                    raise
+                _DOWN[m] = time.time() + DOWN_FOR
+                first = first or e                 # l'erreur montrée est celle du modèle choisi
+        raise first
+
+    def _call_model(self, model: str, messages: List[Dict[str, str]], max_tokens: int, temperature: float) -> str:
         payload = {
-            "model": self.model,
+            "model": model,
             "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + list(messages),
             "max_tokens": max_tokens,
             "temperature": temperature,
@@ -113,7 +136,9 @@ class AIService:
             hints = {401: tr("clé API refusée"), 403: tr("accès refusé"), 404: tr("endpoint ou modèle introuvable"),
                      429: tr("quota ou débit dépassé")}
             detail = e.read()[:200].decode("utf-8", "replace").strip()
-            raise AIServiceError(tr("Erreur HTTP %d (%s). %s") % (e.code, hints.get(e.code, e.reason), detail))
+            err = AIServiceError(tr("Erreur HTTP %d (%s). %s") % (e.code, hints.get(e.code, e.reason), detail))
+            err.code = e.code
+            raise err
         except (socket.timeout, TimeoutError):
             raise AIServiceError(tr("Délai dépassé : le service IA ne répond pas."))
         except urllib.error.URLError as e:
@@ -126,9 +151,11 @@ class AIService:
             raise AIServiceError(tr("Réponse inattendue du service IA."))
 
     def test_connection(self) -> tuple:
-        """Retourne (erreur ou None, ok)."""
+        """Retourne (erreur ou None, ok). Le modèle choisi est essayé lui-même, sans remplaçant : le test dit la vérité."""
         try:
-            self.call([{"role": "user", "content": "Réponds seulement : OK"}], max_tokens=5, temperature=0)
+            if not self.is_configured() or not self.api_base or not (self.api_base.startswith("https://") or self.local):
+                self.call([], max_tokens=1)              # lève le message clair correspondant
+            self._call_model(self.model, [{"role": "user", "content": "Réponds seulement : OK"}], max_tokens=5, temperature=0)
             return None, True
         except AIServiceError as e:
             return str(e), False

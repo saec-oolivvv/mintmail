@@ -1,4 +1,4 @@
-# Aide de MintMail 1.56.4
+# Aide de MintMail 1.56.7
 _Généré par `make docs` depuis l'aide intégrée (touche F1 dans l'application)._
 
 ## Premiers pas
@@ -42,6 +42,14 @@ Paramètres → Gestes & disposition : colonnes (liste à gauche, lecteur à dro
 
 ## Lire et organiser
 
+### Messages plus anciens
+
+MintMail télécharge d'abord les messages les plus récents. Sous la liste, « Charger les messages plus anciens » va chercher les 60 suivants de chaque boîte affichée. Le bouton disparaît quand tout est là.
+
+### Message d'origine
+
+Clic droit → Plus → « Afficher le message d'origine » : le message complet avec ses en-têtes, à copier ou à enregistrer en fichier .eml. « Transférer en pièce jointe » l'envoie intact, par exemple pour signaler une arnaque.
+
 ### La liste des messages
 
 Chaque ligne montre l'expéditeur, l'objet, un aperçu (ou le résumé IA ✨ s'il existe), l'heure, une barre colorée de priorité (rouge : important ou suspect, bleue : non lu) et des pastilles (pièce jointe, favori, épingle, nombre de messages d'une conversation). La liste se charge par pages et en continu : descendez pour afficher les messages plus anciens (jusqu'aux plus vieux du serveur).
@@ -62,13 +70,15 @@ Comme dans Spark, la boîte de réception range automatiquement vos messages en 
 Trois niveaux : haute ❗, normale, basse ⬇. Dans la rédaction, le bouton « Priorité » (drapeau, en bas) marque votre message : le destinataire voit l'urgence si son logiciel la gère (en-têtes X-Priority et Importance).  
 • Sur un message reçu : clic droit → Priorité, ou Ctrl+K → « Priorité : haute ». Votre choix prime sur celui de l'expéditeur, il est partagé avec vos autres machines mais jamais envoyé au serveur.  
 • La marque ❗ / ⬇ apparaît dans la liste ; la colonne Informations indique le niveau.  
-• Tri « Par priorité » de la boîte de réception : votre niveau d'abord, puis la priorité estimée par l'IA, puis la date.
+• Tri « Par priorité » de la boîte de réception : votre niveau d'abord, puis la priorité estimée par l'IA, puis la date.  
+Astuce : commencez la recherche par ? pour poser une question à l'IA (par exemple « ? factures de mars »).
 
 ### Accusés de lecture
 
 Dans la rédaction, le bouton « Accusé » (œil) demande un accusé de lecture (Paramètres → Apparence → Accusés de lecture pour le demander d'office). Quand le destinataire lit votre message et que son logiciel envoie l'accusé, un œil 👁 apparaît sur le message dans « Envoyés » (infobulle : qui, quand) et, si vous le souhaitez, une notification vous prévient.  
 • Quand on vous demande un accusé, MintMail vous propose de l'envoyer, ne l'envoie jamais, ou l'envoie toujours (réglage).  
-• Limite : seul le logiciel du destinataire décide d'envoyer l'accusé (Gmail n'en envoie pas). MintMail n'utilise aucune image espion.
+• Limite : seul le logiciel du destinataire décide d'envoyer l'accusé (Gmail n'en envoie pas). MintMail n'utilise aucune image espion.  
+Astuce : X active le mode sélection, Ctrl+A sélectionne tout.
 
 ### Intégrations (Teams, Slack, notes…)
 
@@ -77,16 +87,14 @@ Comme dans Spark, envoyez un message vers vos autres outils : clic droit sur un 
 • Notes Markdown (dossier) et Obsidian : le message est enregistré en note ; Obsidian l'ouvre dans votre coffre.  
 • Bear (Mac) : « Ouvrir dans Bear ».  
 • Todoist : une tâche est créée (jeton d'API, projet facultatif). Notion : une page est ajoutée à votre base (jeton et identifiant de la base).  
-• Bouton « Envoyer un test » pour vérifier. Rien n'est envoyé sans votre geste ; les clés et adresses sont gardées dans le trousseau du système, et seules des adresses HTTPS publiques sont acceptées.  
-Astuce : commencez la recherche par ? pour poser une question à l'IA (par exemple « ? factures de mars »).
+• Bouton « Envoyer un test » pour vérifier. Rien n'est envoyé sans votre geste ; les clés et adresses sont gardées dans le trousseau du système, et seules des adresses HTTPS publiques sont acceptées.
 
 ### Dossiers de vos boîtes
 
 Tous les dossiers IMAP de chaque compte sont visibles dans la barre latérale (arborescence repliable, nombre de non lus). • Cliquez un dossier pour le parcourir ; le bouton « anciens messages » charge plus loin dans l'historique.  
 • Déplacer : touche V, menu clic droit ou ☰, palette (« Déplacer vers… »), ou l'IA.  
 • Créer, renommer, supprimer un dossier ou un sous-dossier : clic droit sur un dossier ou un compte.  
-• Les dossiers spéciaux (Envoyés, Brouillons, Archives, Spam, Corbeille) sont reconnus quelle que soit la langue du serveur.  
-Astuce : X active le mode sélection, Ctrl+A sélectionne tout.
+• Les dossiers spéciaux (Envoyés, Brouillons, Archives, Spam, Corbeille) sont reconnus quelle que soit la langue du serveur.
 
 ### Favoris, épingles, reports, relances
 
@@ -218,13 +226,21 @@ Ctrl+B             Barre latérale réduite / étendue
 
 ## Rédiger et envoyer
 
+### Brouillons sur tous vos appareils
+
+« Enregistrer » range le brouillon dans le dossier Brouillons de votre boîte : vous pouvez le finir sur votre téléphone, et inversement. Il disparaît partout une fois le message envoyé. Pendant l'écriture, une copie est gardée sur cet ordinateur toutes les 20 secondes : une coupure ne fait plus perdre le texte.
+
+### Orthographe
+
+Les mots inconnus sont soulignés pendant la frappe. Clic droit sur le mot : suggestions, ou « Ajouter au dictionnaire ». La langue est reconnue d'après votre texte ; la citation et la signature ne sont pas vérifiées. Tout se fait sur votre machine, avec le correcteur du système (enchant-2, hunspell ou aspell) et ses dictionnaires. Sous Windows et macOS, rien n'est souligné tant que l'un d'eux n'est pas installé. Clic droit → « Vérifier l'orthographe » pour couper.
+
 ### Relancer un message resté sans réponse
 
 Dans « Envoyés », ouvrez le message : la colonne Informations indique « aucune réponse depuis N jour(s) ». Clic droit → « Relancer (sans réponse) » (ou Ctrl+K → « Relancer ») ouvre un nouveau message dans le même fil : mêmes destinataires, objet « Re : … », un court rappel courtois à adapter, et votre message d'origine cité en dessous. Une réponse reçue (même sous un autre fil, avec le même objet) supprime l'indication.
 
 ### Nouveau message, réponse, transfert
 
-C ou Ctrl+N : nouveau message. R / A / F : répondre, répondre à tous, transférer (le message cité est repris). Les adresses se complètent dès la première lettre, par nom, adresse ou société (sans tenir compte des accents), d'après votre carnet ET tous vos messages reçus ou envoyés ; plusieurs destinataires se séparent par une virgule, chacun est complété à son tour, et tout destinataire à qui vous écrivez entre dans le carnet. Cc et Cci s'affichent à la demande. Fermer la rédaction avec du contenu propose d'enregistrer un brouillon (retrouvé dans Brouillons).
+C ou Ctrl+N : nouveau message. R / A / F : répondre, répondre à tous, transférer (le message cité est repris). Les adresses se complètent dès la première lettre, par nom, adresse ou société (sans tenir compte des accents), d'après votre carnet ET tous vos messages reçus ou envoyés ; plusieurs destinataires se séparent par une virgule, chacun est complété à son tour, et tout destinataire à qui vous écrivez entre dans le carnet. Cc et Cci s'affichent à la demande. Fermer la rédaction avec du contenu propose d'enregistrer un brouillon.
 
 ### Réponse rapide
 
@@ -628,7 +644,7 @@ Mise à jour : sudo apt install ./mintmail_X.Y.Z_all.deb (vos réglages et votre
 
 ## À propos et crédits
 
-### MintMail 1.56.4
+### MintMail 1.56.7
 
 Le client mail pour Linux Mint dont l'IA est l'ADN : il lit, trie, résume, classe, rédige et agit avec vous — toujours avec votre accord.  
 Application Qt (PySide6) / Python, sans service cloud imposé : vos mails, vos clés et vos réglages restent chez vous.

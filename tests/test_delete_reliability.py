@@ -414,3 +414,41 @@ def test_restore_from_running_app_is_applied_at_next_start():
     res = BK.apply_pending(cfgd, datad)                                              # lancement suivant
     assert res and not res.get("error") and J.load(open(os.path.join(cfgd, "config.json")))["v"] == "ancien"
     assert BK.apply_pending(cfgd, datad) is None                                     # appliquée une seule fois
+
+
+def test_message_deleted_elsewhere_disappears_even_when_old_or_when_the_mailbox_is_already_open():
+    """Supprimé sur le téléphone : la liste COMPLÈTE du serveur fait foi (avant : seulement les 60 plus récents), et la boîte est rouverte à chaque relevé."""
+    log, left = [], {"INBOX": set(range(1, 101))}
+
+    class F(Fake):
+        def select(self, name, readonly=False):
+            r = super().select(name, readonly)
+            self.view = sorted(left.get(self.sel, ()))                  # comme Gmail : la vue date de l'ouverture du dossier
+            return r
+
+        def uid(self, cmd, *a):
+            self.log.append((cmd,) + a)
+            if cmd == "SEARCH":
+                return self.answer(self.view)
+            if cmd == "FETCH":
+                return "OK", [b"%d (UID %s FLAGS ())" % (i, u.encode()) for i, u in enumerate(a[0].split(","), 1)]
+            return "OK", []
+
+        def answer(self, uids):
+            return "OK", [" ".join(map(str, uids)).encode()]
+    conn = F(log)
+    be = IMAPBackend(dict(ACC), "pw")
+    be._connect = lambda: conn
+    known = {u: "acc|INBOX|%d" % u for u in range(1, 101)}
+    gone = lambda: (lambda r: sorted(u for u in known if u >= r[3] and u not in r[2]))(be.sync("inbox", known, limit=60))
+    assert gone() == []
+    left["INBOX"] -= {5, 90}                                             # un ancien et un récent, supprimés depuis le téléphone
+    assert gone() == [5, 90]
+    _m, flags, _p, _n = be.sync("inbox", known, limit=60)
+    assert 7 in flags, "l'état lu / non lu des anciens messages est relu aussi"
+    F.answer = lambda self, uids: ("NO", [b"server busy"])               # refus du serveur : surtout ne pas croire la boîte vide
+    try:
+        be.sync("inbox", known, limit=60)
+        assert False, "un refus doit être une erreur"
+    except BackendError:
+        pass

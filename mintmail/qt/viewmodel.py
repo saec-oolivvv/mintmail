@@ -1,5 +1,6 @@
 """Logique de l'interface Qt SANS Qt : vues, lignes de liste, HTML du lecteur, synchronisation, lecture d'un message.
 S'appuie uniquement sur le moteur (store, backend, offline, htmlsafe, util) : testable partout."""
+import re
 import sys
 import threading
 import time
@@ -12,7 +13,7 @@ from .. import mailevents as ME
 from ..htmlsafe import reader_csp, sanitize
 from ..i18n import tr
 from ..offline import OfflineMixin
-from ..util import format_time, text_to_html
+from ..util import format_time, html_to_text, text_to_html
 
 DEMO_ACCOUNT = {"id": "demo", "name": "Démo", "email": "demo@mintmail.local", "demo": True,
                 "signature_html": "<i>Envoyé avec MintMail</i>"}
@@ -40,6 +41,11 @@ def row_info(m) -> Dict:
     if n > 1:
         info["unread"] = bool(getattr(m, "thread_unread", m.unread))          # un fil est en gras tant qu'un de ses messages est non lu
     return info
+
+
+def older_folder(view_key) -> str:
+    """Dossier à compléter par « messages plus anciens » pour cette vue ; "" si la vue n'est pas un dossier (favoris, reportés…)."""
+    return view_key if view_key in ("inbox", "sent", "archive", "trash", "spam", "drafts") or str(view_key).startswith("f:") else ""
 
 
 def list_view(cache, view="inbox", account="all", search="", limit=400, threads=False, category=None):
@@ -89,9 +95,28 @@ def counts(cache, account="all") -> Dict[str, int]:
     return {k: c.get(k, 0) for k in COUNTED}
 
 
+def is_dmarc_report(msg) -> bool:
+    """Rapport DMARC quotidien d'un fournisseur (Google, Microsoft, Yahoo…) : un objet normalisé et un fichier compressé, sans texte."""
+    return bool(re.match(r"\s*(?:\[[^\]]*\]\s*)?report domain:.*report-id", msg.subject or "", re.I)) and bool(msg.attachments)
+
+
+def empty_notice(msg) -> str:
+    """Texte affiché quand un message n'en contient pas : une page blanche ressemble à une panne."""
+    if (msg.text or "").strip() or (msg.html and (re.search(r"<(img|svg|video|object|embed)\b", msg.html, re.I) or html_to_text(msg.html).strip())):
+        return ""
+    lines = [tr("Ce message ne contient pas de texte.")]
+    names = [str(a["filename"]) for a in msg.attachments or [] if a.get("filename")]
+    if names:
+        lines.append(tr("Contenu joint : %s") % ", ".join(names[:5]) + ("…" if len(names) > 5 else ""))
+    if is_dmarc_report(msg):
+        lines.append(tr("C'est un rapport automatique (DMARC) sur les e-mails envoyés au nom de votre domaine. Il n'y a rien à répondre."))
+    return "\n\n".join(lines)
+
+
 def render_html(msg, load_images=False, dark=False) -> str:
     """Page affichée par le lecteur : HTML assaini (liste blanche) + CSP stricte ; texte brut converti sinon. Même règles que le lecteur GTK."""
-    if msg.html:
+    empty = empty_notice(msg)
+    if msg.html and not empty:
         body = sanitize(msg.html, keep_style=True, allow_remote_images=load_images)
         return ('<html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + reader_csp(load_images) + '">'
                 '<meta name="viewport" content="width=device-width">'
@@ -103,7 +128,7 @@ def render_html(msg, load_images=False, dark=False) -> str:
     bg, fg = ("#1f2229", "#e8eaed") if dark else ("#ffffff", "#1f2328")
     return ('<html><head><meta charset="utf-8"><style>html{background:%s;color:%s}body{margin:0;padding:18px 22px;'
             'font-family:system-ui,Arial,sans-serif;font-size:14px;line-height:1.6}a{color:#3b82f6}</style></head><body>%s</body></html>'
-            % (bg, fg, text_to_html(msg.text or "")))
+            % (bg, fg, text_to_html(empty or msg.text or "")))
 
 
 def header_lines(msg) -> Dict[str, str]:
@@ -206,6 +231,54 @@ class Engine(OfflineMixin):
             self._backends[aid] = make_backend(acc, self.config)
         return self._backends[aid]
 
+    def drop_backends(self):
+        """Repart sur des connexions neuves. Les anciennes sont fermées EN FOND : fermer attend la fin de la relève en cours et la réponse de chaque serveur,
+        ce qui figeait la fenêtre après l'ajout ou la modification d'une adresse."""
+        import threading
+        old, self._backends = list(self._backends.values()), {}
+
+        def close(be):
+            try:
+                be.close()
+            except Exception:
+                pass
+        for be in old:
+            threading.Thread(target=close, args=(be,), daemon=True).start()
+
+    # -- messages plus anciens, message d'origine, brouillons du serveur (à appeler hors du fil de l'interface)
+    def load_older(self, folder, account="all", count=60):
+        """Télécharge les messages suivants d'un dossier. Retourne (ajoutés, restants sur le serveur)."""
+        added, left = [], 0
+        for a in self.accounts():
+            if account not in ("all", a["id"]) or a.get("demo"):
+                continue
+            msgs, more = self.backend(a["id"]).fetch_older(folder, _known(self, a["id"], folder), count)
+            held = _held(self)
+            added += [m for m in msgs if m.id not in held]
+            left += more
+        self.cache.upsert_many(added)
+        return len(added), left
+
+    def raw_message(self, msg) -> bytes:
+        if msg.uid <= 0 or not msg.real_folder or not hasattr(self.backend(msg.account), "fetch_raw"):
+            raise RuntimeError(tr("Ce message n'est pas encore sur le serveur."))
+        return self.backend(msg.account).fetch_raw(msg)
+
+    def push_draft(self, out, local_id, old=None) -> bool:
+        """Range un brouillon sur le serveur puis retire la copie locale et la version précédente. En cas d'échec, la copie locale reste."""
+        be = self.backend(out.account)
+        if not hasattr(be, "save_draft") or not be.save_draft(out):
+            return False
+        self.cache.delete(local_id)
+        if old is not None:
+            self.drop_draft(old)
+        self.sync(folders=("drafts",), only=[out.account])
+        return True
+
+    def drop_draft(self, msg):
+        """Retire du serveur un brouillon envoyé, remplacé ou supprimé (par la file d'actions : rejoué plus tard si le réseau manque)."""
+        return self.run_ops(self.delete_forever([msg]))
+
     # -- réception instantanée (IMAP IDLE)
     def start_push(self, on_change):
         """Un fil par compte IMAP : le serveur prévient dès qu'un message arrive (IDLE) et `on_change()` est appelé (depuis ce fil : ne touchez pas à l'interface).
@@ -216,10 +289,10 @@ class Engine(OfflineMixin):
         self._push_threads = []
 
         self.push_state = {}
+        stop = self._push_stop                                  # propre à ce démarrage : un ancien fil ne suit jamais le nouveau signal
 
         def run(aid):
             be = None
-            stop = self._push_stop
             def state(st):
                 if self.push_state.get(aid) != st:
                     who = self._who(aid)
@@ -309,6 +382,8 @@ class Engine(OfflineMixin):
                     if getattr(e, "cooldown", False):
                         break
                     continue
+                if not any(x["id"] == a["id"] for x in self.accounts()):
+                    break                          # boîte retirée pendant la relève : ne pas ramener ses messages
                 held = _held(self)                 # déplacés / supprimés ICI (en attente, ou à l'instant) : calculé APRÈS la réponse du serveur, qui peut dater d'avant le geste
                 kept = [m for m in msgs if m.id not in held]
                 n_held += len(msgs) - len(kept)
@@ -483,7 +558,7 @@ class Engine(OfflineMixin):
                 budget -= 1
                 try:
                     kn = _known(self, a["id"], lg)
-                    msgs, flags, present, _min = be.sync(lg, kn, limit=60, unseen=True)
+                    msgs, flags, present, _min = be.sync(lg, kn, limit=60, unseen=(lg != "drafts"))      # un brouillon est toujours « lu »
                 except Exception as e:
                     ew = self.__dict__.setdefault("_folder_err", {})
                     if ew.get(key) != str(e)[:60]:                               # une seule ligne par erreur : le journal montre pourquoi un dossier (Spam…) reste vide

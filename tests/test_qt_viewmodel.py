@@ -55,6 +55,20 @@ def test_rows_and_views_cover_the_gtk_folders():
     assert r["sender"] == "S1" and r["unread"] and r["pinned"] and not r["attachments"] and r["time"]
 
 
+def test_message_without_text_says_so_instead_of_a_blank_page():
+    zipped = [dict(filename="google.com_exemple.be_1_2.zip", path="", size=700, mime="application/zip")]
+    subject = "Report domain: exemple.be Submitter: google.com Report-ID: 123"
+    page = V.render_html(_m(1, text="", html="", snippet="", subject=subject, attachments=zipped))
+    assert "ne contient pas de texte" in page and "google.com_exemple.be_1_2.zip" in page and "DMARC" in page
+    page = V.render_html(_m(1, text=" \n", html="<html><body><br>&nbsp;</body></html>", attachments=[]))
+    assert "ne contient pas de texte" in page and "DMARC" not in page and "joint" not in page
+    assert "DMARC" not in V.empty_notice(_m(1, text="", html="", attachments=zipped))                       # une facture sans texte n'est pas un rapport
+    evil = [dict(filename="<img src=x onerror=1>.zip", path="", size=1, mime="application/zip")]
+    assert "<img" not in V.render_html(_m(1, text="", html="", attachments=evil))
+    for kw in ({"html": ""}, {"text": ""}, {"text": "", "html": '<img src="cid:a">'}):                       # texte seul, HTML seul, image seule : affichage habituel
+        assert V.empty_notice(_m(1, **kw)) == "", kw
+
+
 def test_reader_html_is_sanitised_and_locked_down():
     h = V.render_html(_m(1, html='<p onclick="x()">salut</p><script>alert(1)</script><img src="http://t.example/p.png">'))
     assert "<script" not in h and "onclick" not in h and "Content-Security-Policy" in h

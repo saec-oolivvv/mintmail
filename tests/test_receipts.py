@@ -58,10 +58,13 @@ def test_receipt_is_recorded_on_the_sent_message_and_the_receipt_is_marked_read(
 
 
 def test_outgoing_request_header_is_added_by_the_backend_only_when_asked():
-    import inspect
-    from mintmail import backend
-    src = inspect.getsource(backend.IMAPBackend.send)
-    assert "Disposition-Notification-To" in src and "request_receipt" in src
+    from mintmail.backend import IMAPBackend
+    from mintmail.models import Outgoing
+    be = IMAPBackend({"id": "a", "email": "me@x.be", "imap_host": "h", "smtp_host": "h"}, "pw")
+    out = Outgoing(account="a", to="b@x.be", subject="s", html="x")
+    assert be._mime(out)[0]["Disposition-Notification-To"] is None
+    out.request_receipt = True
+    assert be._mime(out)[0]["Disposition-Notification-To"] == "me@x.be"
 
 
 def test_printable_page_has_headers_attachments_and_no_script():

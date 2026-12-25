@@ -2,7 +2,7 @@
 Sans QtSvg, `icon()` renvoie une icône vide et les boutons gardent leur texte."""
 import sys
 
-from PySide6.QtCore import QByteArray, QSize, Qt
+from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 
 try:
@@ -70,7 +70,7 @@ def _pixmap(name, color, size, dpr):
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing, True)
     renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
-    renderer.render(p)
+    renderer.render(p, QRectF(0, 0, size, size))                       # cadre explicite : sans lui, certaines versions de Qt dessinent deux fois trop grand et coupent l'icône
     p.end()
     return pm
 

@@ -31,6 +31,14 @@
    "title": "Read and organize",
    "items": [
     [
+     "Older messages",
+     "MintMail downloads the most recent messages first. Below the list, “Load older messages” fetches the next 60 for each mailbox shown. The button disappears once everything is there."
+    ],
+    [
+     "Original message",
+     "Right-click → More → “Show original message”: the complete message with its headers, to copy or save as an .eml file. “Forward as attachment” sends it intact, for example to report a scam."
+    ],
+    [
      "The message list",
      "Each row shows the sender, the subject, a preview (or the ✨ AI summary if there is one), the time, a colored priority bar (red: important or suspicious, blue: unread) and badges (attachment, favorite, pin, number of messages in a conversation). The list loads page by page and continuously: scroll down to show older messages (all the way to the oldest on the server)."
     ],
@@ -140,6 +148,14 @@
    "id": "write",
    "title": "Compose and send",
    "items": [
+    [
+     "Drafts on all your devices",
+     "“Save” stores the draft in your mailbox's Drafts folder: you can finish it on your phone, and the other way round. It disappears everywhere once the message is sent. While you write, a copy is kept on this computer every 20 seconds, so an interruption no longer loses your text."
+    ],
+    [
+     "Spelling",
+     "Unknown words are underlined as you type. Right-click the word for suggestions, or “Add to the dictionary”. The language is recognised from your text; the quote and the signature are not checked. Everything happens on your machine, with the system's spell checker (enchant-2, hunspell or aspell) and its dictionaries. On Windows and macOS, nothing is underlined until one of them is installed. Right-click → “Check spelling” to turn it off."
+    ],
     [
      "Follow up on a message with no reply",
      "In “Sent”, open the message: the Information column shows “no reply for N day(s)”. Right-click → “Follow up (no reply)” (or Ctrl+K → “Follow up”) opens a new message in the same thread: same recipients, subject “Re: …”, a short polite reminder to adapt, and your original message quoted below. A reply received (even in another thread with the same subject) removes the indication."

@@ -1,8 +1,12 @@
 """Fenêtre principale Qt — fonctions reprises de l'ancienne interface : gestion des dossiers (clic droit), recherche sur le serveur,
 épingles envoyées vers la boîte, journal d'erreurs, plein écran, copie d'adresse. Mélangé à MainWindow (voir window.py) ;
 la logique est dans folderops.py / maintenance.py, testée sans Qt."""
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QInputDialog, QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout
+import os
+import re
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFontDatabase, QGuiApplication
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QInputDialog, QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout
 
 from ..i18n import tr
 from . import folderops as FO
@@ -10,7 +14,91 @@ from . import maintenance as MT
 from .ui_widgets import AccountRole, KindRole, NameRole
 
 
+def eml_name(msg) -> str:
+    """Nom de fichier sûr pour un message : son objet, sans caractère interdit."""
+    name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f/\\\\:*?\"<>|]", " ", msg.subject or "")).strip(" .")[:80]
+    return (name or "message") + ".eml"
+
+
 class ExtrasMixin:
+    # ------------------------------------------------------------ messages plus anciens, message d'origine
+    def load_older(self):
+        """Va chercher les messages suivants du dossier affiché (60 par boîte)."""
+        from .viewmodel import older_folder
+        folder, scope = older_folder(self.view_key), (self.view_key, self.account)
+        if not folder or self._older_busy:
+            return
+        self._older_busy = True
+        self.older_btn.setEnabled(False)
+        self.older_btn.setText(tr("Chargement…"))
+
+        def done(res, err):
+            self._older_busy = False
+            self.older_btn.setEnabled(True)
+            self.older_btn.setText("↓  " + tr("Charger les messages plus anciens"))
+            if err:
+                self.say("⚠ " + str(err)[:120])
+                return
+            added, left = res
+            self._list_limit += added
+            if not left:
+                self._older_done.add(scope)
+            self.say(tr("%d messages ajoutés, %d encore sur le serveur.") % (added, left) if left else tr("Tous les messages de ce dossier sont là."))
+            self.reload()
+        self.run_bg(lambda: self.engine.load_older(folder, scope[1]), done)
+
+    def _with_raw(self, msg, fn):
+        self.say(tr("Chargement…"))
+
+        def done(raw, err):
+            self.say(("⚠ " + str(err)[:120]) if err else "")
+            if not err:
+                fn(raw)
+        self.run_bg(lambda: self.engine.raw_message(msg), done)
+
+    def show_source(self, msg):
+        """Message d'origine (en-têtes compris), à lire, copier ou enregistrer en .eml."""
+        def show(raw):
+            dlg = QDialog(self)
+            dlg.setWindowTitle(tr("Message d'origine"))
+            dlg.resize(820, 620)
+            box = QPlainTextEdit(raw[:2_000_000].decode("utf-8", "replace"))
+            box.setReadOnly(True)
+            box.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+            bb = QDialogButtonBox()
+            bb.addButton(tr("Enregistrer…"), QDialogButtonBox.ActionRole).clicked.connect(lambda: self._save_eml(raw, msg, dlg))
+            bb.addButton(tr("Copier"), QDialogButtonBox.ActionRole).clicked.connect(lambda: QGuiApplication.clipboard().setText(box.toPlainText()))
+            bb.addButton(tr("Fermer"), QDialogButtonBox.RejectRole)
+            bb.rejected.connect(dlg.reject)
+            lay = QVBoxLayout(dlg)
+            lay.addWidget(box)
+            lay.addWidget(bb)
+            dlg.setAttribute(Qt.WA_DeleteOnClose, True)
+            self._source = dlg
+            dlg.show()
+        self._with_raw(msg, show)
+
+    def _save_eml(self, raw, msg, parent):
+        path, _ = QFileDialog.getSaveFileName(parent, tr("Enregistrer le message"), os.path.join(os.path.expanduser("~"), eml_name(msg)), "E-mail (*.eml)")
+        if path:
+            try:
+                with open(path, "wb") as f:
+                    f.write(raw)
+                self.say(tr("Message enregistré ✔"))
+            except OSError as e:
+                self.say("⚠ " + str(e)[:120])
+
+    def forward_as_file(self, msg):
+        """Transfère le message complet en pièce jointe : en-têtes, signature et pièces jointes intacts."""
+        def go(raw):
+            import tempfile
+            from ..util import normalize_subject
+            path = os.path.join(tempfile.mkdtemp(prefix="mintmail-"), eml_name(msg))
+            with open(path, "wb") as f:
+                f.write(raw)
+            self.compose(account_id=msg.account, subject="Fwd: " + normalize_subject(msg.subject), attachments=[path])
+        self._with_raw(msg, go)
+
     # ------------------------------------------------------------ dossiers
     def folder_menu(self, item, global_pos):
         """Clic droit sur un dossier ou sur un compte de la barre latérale. Retourne True si un menu a été affiché."""

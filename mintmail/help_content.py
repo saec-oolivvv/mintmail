@@ -93,6 +93,10 @@ SECTIONS: List[Dict] = [
          "La touche \\ bascule rapidement entre colonnes et liste seule. Le panneau latéral peut être réduit en rail d'icônes."),
     ]},
     {"id": "read", "title": "Lire et organiser", "items": [
+        ("Messages plus anciens",
+         "MintMail télécharge d'abord les messages les plus récents. Sous la liste, « Charger les messages plus anciens » va chercher les 60 suivants de chaque boîte affichée. Le bouton disparaît quand tout est là."),
+        ("Message d'origine",
+         "Clic droit → Plus → « Afficher le message d'origine » : le message complet avec ses en-têtes, à copier ou à enregistrer en fichier .eml. « Transférer en pièce jointe » l'envoie intact, par exemple pour signaler une arnaque."),
         ("La liste des messages",
          "Chaque ligne montre l'expéditeur, l'objet, un aperçu (ou le résumé IA ✨ s'il existe), l'heure, une barre colorée de priorité "
          "(rouge : important ou suspect, bleue : non lu) et des pastilles (pièce jointe, favori, épingle, nombre de messages d'une conversation). "
@@ -198,13 +202,17 @@ SECTIONS: List[Dict] = [
          "@SHORTCUTS@"),
     ]},
     {"id": "write", "title": "Rédiger et envoyer", "items": [
+        ("Brouillons sur tous vos appareils",
+         "« Enregistrer » range le brouillon dans le dossier Brouillons de votre boîte : vous pouvez le finir sur votre téléphone, et inversement. Il disparaît partout une fois le message envoyé. Pendant l'écriture, une copie est gardée sur cet ordinateur toutes les 20 secondes : une coupure ne fait plus perdre le texte."),
+        ("Orthographe",
+         "Les mots inconnus sont soulignés pendant la frappe. Clic droit sur le mot : suggestions, ou « Ajouter au dictionnaire ». La langue est reconnue d'après votre texte ; la citation et la signature ne sont pas vérifiées. Tout se fait sur votre machine, avec le correcteur du système (enchant-2, hunspell ou aspell) et ses dictionnaires. Sous Windows et macOS, rien n'est souligné tant que l'un d'eux n'est pas installé. Clic droit → « Vérifier l'orthographe » pour couper."),
         ("Relancer un message resté sans réponse",
          "Dans « Envoyés », ouvrez le message : la colonne Informations indique « aucune réponse depuis N jour(s) ». Clic droit → « Relancer (sans réponse) » (ou Ctrl+K → « Relancer ») ouvre un nouveau message dans le même fil : mêmes destinataires, objet « Re : … », un court rappel courtois à adapter, et votre message d'origine cité en dessous. Une réponse reçue (même sous un autre fil, avec le même objet) supprime l'indication."),
         ("Nouveau message, réponse, transfert",
          "C ou Ctrl+N : nouveau message. R / A / F : répondre, répondre à tous, transférer (le message cité est repris). Les adresses se "
          "complètent dès la première lettre, par nom, adresse ou société (sans tenir compte des accents), d'après votre carnet ET tous vos messages reçus ou envoyés ; "
          "plusieurs destinataires se séparent par une virgule, chacun est complété à son tour, et tout destinataire à qui vous écrivez entre dans le carnet. Cc et Cci s'affichent à la demande. "
-         "Fermer la rédaction avec du contenu propose d'enregistrer un brouillon (retrouvé dans Brouillons)."),
+         "Fermer la rédaction avec du contenu propose d'enregistrer un brouillon."),
         ("Réponse rapide",
          "Sous chaque message : quatre réponses toutes faites (« Merci ! », « OK, bien reçu 👍 »…) et un champ « Réponse rapide… » qui "
          "envoie une réponse courte sans ouvrir la rédaction. Le bouton ✨ développe votre phrase en réponse complète avec l'IA."),

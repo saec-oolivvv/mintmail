@@ -80,6 +80,7 @@ def quick_menu(msg, blocked: bool = False, integ=(), can_unsub: bool = False) ->
             ("block", tr("Débloquer ") + msg.sender_email if blocked else tr("Bloquer l'expéditeur"), "ban", RED)]),
         ("sub", tr("Plus"), "more", SLATE, [
             ("print", tr("Imprimer…"), "print", SLATE), ("print_pdf", tr("Enregistrer en PDF…"), "template", RED), ("copy_md", tr("Copier en Markdown"), "copy", SLATE),
+            ("source", tr("Afficher le message d'origine"), "search", SLATE), ("forward_eml", tr("Transférer en pièce jointe"), "attach", BLUE),
             ("resend", tr("Envoyer à nouveau"), "send", BLUE),
             *([None] + [(k, l, "share", TEAL) for k, l in integration_items(integ)] if integ else [])]),
     ]
@@ -117,6 +118,7 @@ def palette_commands(msg, engine=None, integ=()) -> List[Tuple[str, str]]:
                  (tr("Copier l'adresse ") + who, "copy_addr"),
                  (tr("Reporter à demain 8 h"), "snooze_tomorrow"), (tr("Imprimer ce message (Ctrl+P)"), "print"), (tr("Enregistrer ce message en PDF"), "print_pdf"), *integration_items(integ)]
     if msg is not None:
+        cmds += [(tr("Afficher le message d'origine"), "source"), (tr("Transférer en pièce jointe"), "forward_eml")]
         cmds += [(tr("Créer une tâche depuis ce message"), "task_from"), (tr("Attribuer ce message à…"), "assign"), (tr("Partager ce message…"), "share"), (tr("Proposer des créneaux (agenda)"), "slots"),
                  (tr("Priorité : haute"), "prio:1"), (tr("Priorité : normale"), "prio:0"), (tr("Priorité : basse"), "prio:-1"),
                  (tr("Me le rappeler si pas de réponse sous 3 jours"), "followup3"), (tr("Se désabonner de cet expéditeur"), "unsubscribe")]

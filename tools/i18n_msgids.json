@@ -98,6 +98,9 @@
  "%d message(s) → « %s »%s": [
   "ai_features.py"
  ],
+ "%d messages ajoutés, %d encore sur le serveur.": [
+  "extras_window.py"
+ ],
  "%d messages dans cette conversation": [
   "widgets.py"
  ],
@@ -293,6 +296,9 @@
  "Afficher / masquer le panneau latéral": [
   "window.py"
  ],
+ "Afficher le message d'origine": [
+  "menus.py"
+ ],
  "Afficher les images distantes": [
   "reader.py"
  ],
@@ -349,6 +355,9 @@
  ],
  "Ajouter une tâche": [
   "extras.py"
+ ],
+ "Ajouter « %s » au dictionnaire": [
+  "ui_editor.py"
  ],
  "Ajouter à l'agenda": [
   "extras.py",
@@ -641,9 +650,15 @@
  "Boîtes intelligentes": [
   "folders.py"
  ],
+ "Brouillon gardé sur cet ordinateur seulement : %s": [
+  "compose_window.py"
+ ],
  "Brouillons": [
   "folders.py",
   "window.py"
+ ],
+ "C'est un rapport automatique (DMARC) sur les e-mails envoyés au nom de votre domaine. Il n'y a rien à répondre.": [
+  "viewmodel.py"
  ],
  "Cache vidé, resynchronisation…": [
   "settings.py"
@@ -662,6 +677,15 @@
  ],
  "Ce fichier n'est pas un paquet MintMail valide : refusé.": [
   "update_text.py"
+ ],
+ "Ce message n'est pas encore sur le serveur.": [
+  "viewmodel.py"
+ ],
+ "Ce message n'est plus sur le serveur.": [
+  "backend.py"
+ ],
+ "Ce message ne contient pas de texte.": [
+  "viewmodel.py"
  ],
  "Ce message ne propose pas de lien de désabonnement.": [
   "extras.py"
@@ -699,8 +723,15 @@
  "Chargement de l'agenda…": [
   "extras.py"
  ],
+ "Chargement…": [
+  "extras_window.py"
+ ],
  "Charger les images distantes": [
   "settings.py"
+ ],
+ "Charger les messages plus anciens": [
+  "extras_window.py",
+  "window.py"
  ],
  "Cherche dans tous les messages du serveur, même ceux qui ne sont pas encore téléchargés": [
   "window.py"
@@ -858,6 +889,9 @@
  ],
  "Contenu HTML. Insertion depuis le bouton « Modèles » de la fenêtre de rédaction.": [
   "settings_extra.py"
+ ],
+ "Contenu joint : %s": [
+  "viewmodel.py"
  ],
  "Continuer": [
   "extras.py"
@@ -1151,11 +1185,17 @@
  "Enregistrer la signature": [
   "settings.py"
  ],
+ "Enregistrer le message": [
+  "extras_window.py"
+ ],
  "Enregistrer sous…": [
   "reader.py"
  ],
  "Enregistrer toutes les pièces jointes dans…": [
   "reader.py"
+ ],
+ "Enregistrer…": [
+  "extras_window.py"
  ],
  "Enregistré — laisser vide pour le conserver": [
   "settings.py",
@@ -1705,6 +1745,12 @@
  ],
  "Merci, bien reçu !": [
   "ai_engine.py"
+ ],
+ "Message d'origine": [
+  "extras_window.py"
+ ],
+ "Message enregistré ✔": [
+  "extras_window.py"
  ],
  "Message envoyé ✔": [
   "window.py"
@@ -2629,6 +2675,9 @@
  "Tous les comptes": [
   "folders.py"
  ],
+ "Tous les messages de ce dossier sont là.": [
+  "extras_window.py"
+ ],
  "Tous les raccourcis →": [
   "help_view.py"
  ],
@@ -2680,6 +2729,9 @@
  ],
  "Transférer (F)": [
   "reader.py"
+ ],
+ "Transférer en pièce jointe": [
+  "menus.py"
  ],
  "Trier les nouveaux messages (priorité, spam)": [
   "settings.py"
@@ -2760,6 +2812,9 @@
   "listing.py",
   "reader.py"
  ],
+ "Votre message parle d'une pièce jointe, mais il n'y en a pas. L'envoyer quand même ?": [
+  "compose_window.py"
+ ],
  "Vous rangez souvent %s dans « %s ».": [
   "extras.py"
  ],
@@ -2771,6 +2826,9 @@
  ],
  "Vérification de la signature…": [
   "updates_ui.py"
+ ],
+ "Vérifier l'orthographe": [
+  "ui_editor.py"
  ],
  "Vérifier maintenant": [
   "updates_ui.py"
