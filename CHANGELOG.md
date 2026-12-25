@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.57.1
+- Gmail : un message rangé sous plusieurs étiquettes se supprime en une seule fois (il fallait recommencer pour chaque étiquette) ; lu et favori s'appliquent aussi à tous ses exemplaires.
+
 ## 1.57.0
 - Un message supprimé ou déplacé depuis un téléphone ou un autre logiciel disparaît aussi de MintMail, même s'il est ancien, et la liste est relue à neuf à chaque relève.
 - Ajouter, modifier ou retirer une adresse ne fige plus la fenêtre, et la nouvelle boîte reçoit ses messages en direct sans redémarrer.

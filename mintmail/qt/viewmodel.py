@@ -334,7 +334,7 @@ class Engine(OfflineMixin):
         """Message complet ; s'il était non lu : marqué lu ici et sur le serveur (action en file, rejouée hors ligne si besoin)."""
         m = self.cache.get(mid)
         if m is not None and m.unread:
-            self.cache.update(mid, unread=False)
+            self.cache.update_many([mid] + self.twins([m]), unread=False)
             self.op_enqueue("flags", [m], seen=True)
             m.unread = False
         return m
@@ -596,8 +596,24 @@ class Engine(OfflineMixin):
         return changed
 
     # -- actions sur des messages (cache d'abord, serveur ensuite : rien n'est perdu hors ligne)
+    def twins(self, msgs):
+        """Autres exemplaires des mêmes messages sur Gmail : un message y porte plusieurs étiquettes et paraît dans plusieurs dossiers, mais il est unique.
+        Ailleurs, deux exemplaires sont deux messages distincts : on n'y touche pas."""
+        out = []
+        for a in self.accounts():
+            if "gmail" in a.get("imap_host", "") or "googlemail" in a.get("imap_host", ""):
+                mine = [m for m in msgs if m.account == a["id"]]
+                if mine:
+                    out += self.cache.same_message(a["id"], mine)
+        return out
+
     def move(self, msgs, dest):
         """Déplace dans le cache tout de suite ; retourne les identifiants d'actions à exécuter (finish_move, en fond)."""
+        if dest in ("trash", "spam"):                        # Gmail le retire de toutes ses étiquettes : ici aussi, sinon il fallait le supprimer une fois par étiquette
+            others = self.twins(msgs)
+            if others:
+                self.cache.delete_many(others)
+                self.mark_gone(others)
         self.cache.update_many([m.id for m in msgs], folder=dest, snoozed_until=0.0)
         self.mark_gone([m.id for m in msgs])
         self.emit_events("move", msgs, dest)
@@ -640,6 +656,8 @@ class Engine(OfflineMixin):
         """Exécute le déplacement sur le serveur (les actions rapprochées partent ensemble) ; si tout va bien, remplace les copies locales par celles du serveur
         (bon UID, bon dossier). Retourne (erreurs, hors_ligne)."""
         _ok, errors, offline = self.run_ops(op_ids)
+        if errors:
+            self.__dict__.pop("_folder_sigs", None)          # refusé : tous les dossiers sont relus, les autres exemplaires reviennent
         left = {o["id"] for o in self.cache.ops_pending(limit=2000)}
         if not errors and not offline and not (left & set(op_ids)):
             real = []
@@ -728,7 +746,7 @@ class Engine(OfflineMixin):
 
     def set_flag(self, msgs, field, value):
         """field : starred (favori), unread (non lu) ou pinned (épingle, aussi enregistrée sur la boîte). Retourne les actions à exécuter."""
-        self.cache.update_many([m.id for m in msgs], **{field: bool(value)})
+        self.cache.update_many([m.id for m in msgs] + self.twins(msgs), **{field: bool(value)})
         self.emit_events({("unread", False): "read", ("unread", True): "unread", ("starred", True): "star", ("starred", False): "unstar",
                           ("pinned", True): "pin", ("pinned", False): "unpin"}[(field, bool(value))], msgs)
         if field == "starred":

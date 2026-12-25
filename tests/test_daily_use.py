@@ -261,3 +261,24 @@ def test_toolbar_icons_are_drawn_whole():
     img = UI._pixmap("calendar", "#000000", 18, 2.0).toImage()                  # carré de 3 à 21 sur 24
     xs = [x for x in range(img.width()) for y in range(img.height()) if img.pixelColor(x, y).alpha() > 128]
     assert img.width() == 36 and min(xs) <= 6 and 29 <= max(xs) <= 33, (min(xs), max(xs))
+
+
+def test_a_gmail_message_with_two_labels_is_deleted_and_read_in_one_go():
+    """Même message dans Réception et dans une étiquette : une seule suppression suffit ; sur un autre serveur, l'autre copie est un message à part."""
+    for host, alone in (("imap.gmail.com", True), ("mail.exemple.be", False)):
+        eng, _srv = engine({"INBOX": {}, "Drafts": {}, "Trash": {}})
+        eng.config["accounts"] = [dict(ACC, imap_host=host)]
+        put = lambda i, folder, mid: eng.cache.upsert(Message(id=i, account="acc", folder=folder, real_folder=folder, uid=int(i[1:]), sender_email="a@x.be",
+                                                              subject="Promo", date=time.time(), text="x", message_id=mid, unread=True))
+        put("m1", "inbox", "<promo@x.be>")
+        put("m2", "f:Marketing", "<promo@x.be>")
+        put("m3", "f:Marketing", "<autre@x.be>")
+        eng.open_message("m1")
+        assert eng.cache.get("m2").unread is not alone and eng.cache.get("m3").unread
+        eng.set_flag([eng.cache.get("m1")], "starred", True)
+        assert eng.cache.get("m2").starred is alone
+        eng.move([eng.cache.get("m1")], "archive")
+        assert eng.cache.get("m2") is not None                                 # archiver garde l'étiquette
+        eng.move([eng.cache.get("m1")], "trash")
+        assert (eng.cache.get("m2") is None) is alone and eng.cache.get("m3") is not None
+        assert ("m2" in eng.held_ids()) is alone                               # une relève partie avant ne le ramène pas

@@ -672,6 +672,17 @@ class Cache:
                                 [account, thread] + list(exclude))
         return msgs
 
+    def same_message(self, account, msgs, exclude=("trash", "spam")):
+        """Identifiants des AUTRES exemplaires de ces messages dans la même boîte (même Message-ID, autre dossier)."""
+        want = {m.message_id: m.thread_id for m in msgs if m.account == account and m.message_id}
+        mine, out, threads = {m.id for m in msgs}, [], sorted({t for t in want.values() if t})
+        for i in range(0, len(threads), 200):
+            part = threads[i:i + 200]
+            rows = self._light_rows("WHERE account=? AND thread IN (%s) AND folder NOT IN (%s)" % (",".join("?" * len(part)), ",".join("?" * len(exclude))),
+                                    [account] + part + list(exclude))
+            out += [r.id for r in rows if r.message_id in want and r.id not in mine]
+        return out
+
     def query_threads(self, where, args, limit):
         """Un message par conversation (le plus récent), avec le nombre de messages et l'état « non lu » du fil."""
         sql = ("SELECT COALESCE(meta,data), folder, unread, starred, pinned, snoozed, category, tcnt, tun FROM ("
