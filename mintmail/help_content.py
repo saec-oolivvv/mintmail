@@ -45,6 +45,8 @@ CLI_OPTIONS: List[Tuple[str, str]] = [
 
 SECTIONS: List[Dict] = [
     {"id": "start", "title": "Premiers pas", "items": [
+        ("L'état de vos adresses",
+         "Paramètres → Comptes : chaque adresse est une carte. Point vert : relevée, avec l'heure. Point rouge : en erreur, avec la raison. Les adresses de serveur sont repliées sous « Réglages du serveur » ; elles s'ouvrent seules pour un fournisseur inconnu."),
         ("Ajouter votre compte mail",
          "Paramètres (⚙ ou Ctrl+,) → Comptes → « ＋ Ajouter un compte ».\n"
          "• Choisissez le fournisseur : les serveurs IMAP/SMTP se remplissent seuls (Gmail, Outlook, Yahoo, iCloud, OVH, Infomaniak…). "
@@ -202,6 +204,8 @@ SECTIONS: List[Dict] = [
          "@SHORTCUTS@"),
     ]},
     {"id": "write", "title": "Rédiger et envoyer", "items": [
+        ("Options d'un message",
+         "Le bouton « Options » de la rédaction réunit l'accusé de lecture, la priorité et, si gpg est installé, la signature et le chiffrement. Le bouton nomme ce qui est actif. Les fichiers joints apparaissent en vignettes, avec leur poids total en bas de la fenêtre."),
         ("Brouillons sur tous vos appareils",
          "« Enregistrer » range le brouillon dans le dossier Brouillons de votre boîte : vous pouvez le finir sur votre téléphone, et inversement. Il disparaît partout une fois le message envoyé. Pendant l'écriture, une copie est gardée sur cet ordinateur toutes les 20 secondes : une coupure ne fait plus perdre le texte."),
         ("Orthographe",
@@ -423,6 +427,8 @@ SECTIONS: List[Dict] = [
          "Paramètres → Application → Maintenance :\n• Créer une sauvegarde : un seul fichier .zip avec réglages et cache (mots de passe exclus, ils restent dans le trousseau), lisible par vous seul.\n• Restaurer : l'état actuel est d'abord sauvegardé (before-restore-…), donc la restauration est annulable. Relancez ensuite MintMail.\n• Contrôler maintenant / rapport de diagnostic : vérifie la base et les réglages, enregistre un rapport sans mot de passe à joindre à une demande d'aide.\n• Mode sans échec : après 3 démarrages ratés de suite (ou « mintmail --safe-mode »), MintMail démarre sans synchronisation entre machines, alertes, sons ni absence automatique, sans toucher à vos réglages, et met de côté (jamais supprime) une base ou un fichier de réglages illisible. Lignes de commande : --backup, --restore."),
     ]},
     {"id": "look", "title": "Apparence et réglages", "items": [
+        ("Retrouver un réglage",
+         "En haut à gauche des Paramètres, « Rechercher un réglage » ne garde que les pages qui en parlent ; Entrée ouvre la première. Tapez par exemple « accusé », « son » ou « glisser »."),
         ("Bandeau d'accueil et boutons rapides",
          "En grand, la boîte de réception s'ouvre sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent."),
         ("Styles et thème",

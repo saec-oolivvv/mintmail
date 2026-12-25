@@ -58,7 +58,7 @@ def test_translation_tool_validates_retries_resumes_and_produces_loadable_catalo
     tool = load_tool()
     os.environ["TEST_TRANSLATE_KEY"] = "sk-secret-do-not-print"
     out, err = io.StringIO(), io.StringIO()
-    args = ["--lang", "xx", "--base-url", url, "--model", "fake", "--batch", "40", "--limit", "130", "--locale-dir", d, "--key-env", "TEST_TRANSLATE_KEY", "--help-too", "--lang-name", "Testish"]
+    args = ["--lang", "xx", "--base-url", url, "--model", "fake", "--batch", "40", "--limit", "160", "--locale-dir", d, "--key-env", "TEST_TRANSLATE_KEY", "--help-too", "--lang-name", "Testish"]
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = tool.main(args)
     shown = out.getvalue() + err.getvalue()
@@ -67,7 +67,7 @@ def test_translation_tool_validates_retries_resumes_and_produces_loadable_catalo
     cat = json.load(open(os.path.join(d, "xx.json"), encoding="utf-8"))
     from mintmail import i18n
     ids = json.load(open(os.path.join(ROOT, "tools", "i18n_msgids.json"), encoding="utf-8"))
-    n_expected = min(130, len(ids)) - 1                                                                  # les 130 premières entrées, moins la refusée
+    n_expected = min(160, len(ids)) - 1                                                                  # les 160 premières entrées, moins la refusée
     assert len(cat) == n_expected and "Annuler" not in cat, len(cat)
     assert all(not i18n.check_entry(k, v) for k, v in cat.items())                                      # tout ce qui est écrit est valide
     percent = [k for k in cat if "%d" in k]

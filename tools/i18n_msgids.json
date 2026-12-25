@@ -158,6 +158,9 @@
  "%s débloqué": [
   "window.py"
  ],
+ "%s joints": [
+  "compose_window.py"
+ ],
  "%s — aucun message concerné": [
   "ai_features.py"
  ],
@@ -239,6 +242,9 @@
  ],
  "Accueil": [
   "help_view.py"
+ ],
+ "Accusé de lecture": [
+  "compose_window.py"
  ],
  "Active — appareil %s — %d pair(s)": [
   "p2p.py"
@@ -860,6 +866,9 @@
  ],
  "Connecté ✔ — cliquez sur « Enregistrer ».": [
   "settings_more.py"
+ ],
+ "Connectée": [
+  "ui_tiles.py"
  ],
  "Connexion : OK": [
   "entry.py"
@@ -1628,6 +1637,9 @@
  "La mise à jour a échoué": [
   "updates_ui.py"
  ],
+ "La plupart des serveurs refusent plus de 20 à 25 Mo.": [
+  "compose_window.py"
+ ],
  "La sauvegarde sera installée au prochain lancement de MintMail. L'état actuel est gardé dans : %s\n\nFermez puis relancez MintMail.": [
   "ui_maintenance.py"
  ],
@@ -2116,6 +2128,9 @@
  "Pas de réponse à « %s »": [
   "window.py"
  ],
+ "Pas encore relevée": [
+  "ui_tiles.py"
+ ],
  "Personnes": [
   "window.py"
  ],
@@ -2241,6 +2256,9 @@
  "Rechercher un contact": [
   "settings_more.py"
  ],
+ "Rechercher un réglage": [
+  "settings_window.py"
+ ],
  "Rechercher « %s »": [
   "ai_engine.py"
  ],
@@ -2270,6 +2288,9 @@
  ],
  "Relancez MintMail pour profiter de la nouvelle version.": [
   "updates_ui.py"
+ ],
+ "Relevée à %s": [
+  "ui_tiles.py"
  ],
  "Remarque : %s": [
   "entry.py"
@@ -2315,6 +2336,9 @@
  ],
  "Retirer": [
   "settings_extra.py"
+ ],
+ "Retirer cette pièce jointe": [
+  "ui_tiles.py"
  ],
  "Retirer des favoris": [
   "listing.py"
@@ -2381,6 +2405,9 @@
  ],
  "Réglages de l'IA": [
   "window.py"
+ ],
+ "Réglages du serveur": [
+  "settings_window.py"
  ],
  "Réglages et cache réinitialisés.": [
   "entry.py"
@@ -2838,6 +2865,9 @@
  "Voir tous ses messages": [
   "listing.py",
   "reader.py"
+ ],
+ "Vos adresses et leur état. Cliquez sur une carte pour la modifier.": [
+  "settings_window.py"
  ],
  "Votre message parle d'une pièce jointe, mais il n'y en a pas. L'envoyer quand même ?": [
   "compose_window.py"

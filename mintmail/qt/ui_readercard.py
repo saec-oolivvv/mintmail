@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
 
 from ..i18n import tr
 from . import readerai as RA
+from . import ui_icons as UI
 
 
 def _clear(layout):
@@ -31,7 +32,13 @@ class ReaderCard(QFrame):
         for glyph, tip, act in (("↻", tr("✨ Résumer / analyser ce message"), "regen"), ("🌐", tr("Traduction"), "translate"), ("✕", "", "hide")):
             b = QPushButton(glyph)
             b.setObjectName("flat")
-            b.setToolTip(tip)
+            ic = UI.icon({"regen": "refresh", "translate": "globe", "hide": "x"}[act], "#8b93ad", size=14)
+            if not ic.isNull():
+                b.setIcon(ic)
+                b.setText("")
+                b.setFixedSize(28, 26)
+                b.setStyleSheet("padding: 0;")
+            b.setToolTip(tip or tr("Fermer"))
             b.clicked.connect(lambda _=False, a=act: self.hide() if a == "hide" else self.action.emit(a, ""))
             top.addWidget(b)
         lay.addLayout(top)

@@ -128,3 +128,120 @@ def test_group_tiles_fill_the_row_and_wrap():
         g._arrange()
         assert g._cols[0] == cols, (width, g._cols)
     assert g.grid.count() == 3
+
+
+def test_file_tiles_know_common_types_and_remove_the_right_file():
+    w = _window()
+    if w is None:
+        return
+    from PySide6.QtGui import QImage
+    from mintmail.qt import ui_tiles as TL
+    assert [TL.file_look(n)[2] for n in ("a.PDF", "b.xlsx", "c.tar", "d.eml", "sans", "e.exe")] == ["pdf", "sheet", "archive", "mail", "", ""]
+    d = tempfile.mkdtemp()
+    paths = [os.path.join(d, n) for n in ("un.pdf", "deux.png", "un nom de fichier vraiment très long pour une tuile.docx")]
+    open(paths[0], "wb").write(b"x" * 21_000_000)
+    img = QImage(300, 100, QImage.Format_RGB32)
+    img.fill(0x336699)
+    img.save(paths[1])
+    open(paths[2], "wb").write(b"x")
+    c = w.compose(to="b@x.be", attachments=paths)
+    tiles = lambda: [c.att_lay.itemAt(i).widget() for i in range(c.att_lay.count()) if isinstance(c.att_lay.itemAt(i).widget(), TL.FileTile)]
+    assert len(tiles()) == 3 and c.size_lbl.text() and "ef4444" in c.size_lbl.styleSheet()          # plus de 20 Mo : signalé en rouge
+    assert TL.FileTile._thumb(paths[1]) is not None and TL.FileTile._thumb(paths[2]) is None
+    tiles()[0].close_btn.click()
+    assert c.attachments == paths[1:] and len(tiles()) == 2 and "ef4444" not in c.size_lbl.styleSheet()
+    c._discard()
+
+
+def test_rare_options_live_in_one_menu_that_names_what_is_active():
+    w = _window()
+    if w is None:
+        return
+    c = w.compose(to="b@x.be", subject="s")
+    assert "·" not in c.opt_btn.text() and not c.receipt_btn.isChecked()
+    c.receipt_btn.setChecked(True)
+    c._set_priority(1)
+    assert "Accusé de lecture" in c.opt_btn.text() and "Priorité" in c.opt_btn.text()
+    sent = []
+    w.queue_send = lambda out, *a: sent.append(out)
+    c.do_send(0)
+    assert sent[0].request_receipt and sent[0].priority == 1 and not sent[0].pgp_sign
+
+
+def _settings():
+    w = _window()
+    if w is None:
+        return None, None
+    from mintmail.qt.settings_window import SettingsDialog
+    w.config["accounts"] = [{"id": "a%d" % i, "email": "adresse%d@x.be" % i, "name": "Adresse %d" % i, "imap_host": "h", "smtp_host": "h", "has_password": True} for i in range(9)]
+    return w, SettingsDialog(w)
+
+
+def test_settings_search_finds_pages_by_their_content():
+    w, d = _settings()
+    if w is None:
+        return
+    shown = lambda: [d.nav.item(r).text() for r in range(d.nav.count()) if not d.nav.item(r).isHidden() and d.nav.item(r).data(0x100) is not None]
+    assert len(shown()) == 18 and all(not d.nav.item(r).icon().isNull() for r in range(d.nav.count()) if d.nav.item(r).data(0x100) is not None)
+    d.find.setText("ACCUSE lecture")
+    assert "Apparence" in shown() and len(shown()) < 18
+    d.find.setText("signatures")
+    d._first_found()
+    assert d.nav.currentItem().text() == "Signatures"                          # le titre passe avant les pages qui en parlent
+    d.find.setText("zzzz introuvable")
+    assert shown() == [] and all(d.nav.item(r).isHidden() for r in range(d.nav.count()))
+    d.find.setText("")
+    assert len(shown()) == 18
+
+
+def test_account_cards_show_each_state_and_server_fields_open_when_needed():
+    w, d = _settings()
+    if w is None:
+        return
+    from mintmail.qt import ui_tiles as TL
+    e = w.engine
+    e.last_sync, e.push_state = {"a0": (time.time(), ""), "a1": (time.time(), "mot de passe refusé")}, {"a2": "ok", "a3": "connexion refusée"}
+    st = [TL.account_state(e, "a%d" % i) for i in range(5)]
+    assert [s for s, _t in st] == ["ok", "bad", "ok", "bad", "wait"] and st[1][1] == "mot de passe refusé"
+    for width, cols in ((1100, 3), (700, 2), (330, 1)):
+        d.acc_list.resize(width, 100)
+        d.acc_list.fit()
+        assert d.acc_list.height() >= TL.CARD_H * -(-9 // cols), (width, d.acc_list.height())    # les neuf adresses sans défiler
+    assert not d.acc_list.grab().isNull()
+    assert d.srv_card.isHidden()
+    d._add_account()
+    d.f_preset.setCurrentIndex(d.f_preset.count() - 1)
+    d.f_email.setText("moi@inconnu.example")
+    d.f_ihost.setText("")
+    d._collect()
+    assert not d.srv_card.isHidden()
+
+
+def test_style_and_accent_pickers_apply_at_once():
+    w, d = _settings()
+    if w is None:
+        return
+    from mintmail.qt import ui_tiles as TL
+    s, a = d.findChild(TL.StylePicker), d.findChild(TL.AccentPicker)
+    s.picked.emit("papier")
+    assert w.config["style"] == "papier" and w.t["style"] == "papier"
+    a.picked.emit("#ec4899")
+    assert w.config["accent"] == "#ec4899" and w.t["accent"] == "#ec4899"
+    assert not s.grab().isNull() and not a.grab().isNull() and os.path.exists(T.CHECK)
+    s.picked.emit("aurora")
+
+
+def test_long_check_boxes_wrap_in_a_small_window():
+    w, d = _settings()
+    if w is None:
+        return
+    from PySide6.QtWidgets import QCheckBox
+    d.resize(900, 600)                                                       # la plus petite taille permise
+    d.show()
+    d.open_page("look")
+    for _ in range(10):
+        _app.processEvents()
+    page = d.stack.currentWidget()
+    assert page.widget().width() <= page.viewport().width() + 1, (page.widget().width(), page.viewport().width())
+    assert any("\n" in b.text() for b in page.findChildren(QCheckBox))
+    d.close()

@@ -2,10 +2,12 @@
 Toute la logique (validation, enregistrement, test) est dans accounts.py, testée sans Qt."""
 import threading
 
-from PySide6.QtCore import QObject, Qt, QUrl, Signal
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication, QPalette
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMenu, QMessageBox, QPushButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
+
+import unicodedata
 
 from .. import oauth
 from ..i18n import tr
@@ -27,12 +29,24 @@ from . import ui_absence as UAB
 from . import ui_maintenance as UMT
 from . import ui_sieve as USV
 from . import ui_notify as UNT
+from . import ui_icons as UI
 from . import ui_import as UIM
+from . import ui_tiles as TL
 from .gestures import LAYOUTS
 from .. import __version__, updater
 
 
 ROLE = Qt.UserRole
+NAV_ICONS = {"accounts": ("mail", "#4f8cff"), "identities": ("user", "#ec4899"), "signatures": ("sign", "#14b8a6"), "templates": ("template", "#f59e0b"),
+             "absence": ("clock", "#f97316"), "groups": ("inbox", "#8b5cf6"), "filters": ("filter", "#ef4444"), "gestures": ("forward", "#22c55e"),
+             "contacts": ("userplus", "#0ea5e9"), "calendar": ("calendar", "#f43f5e"), "integrations": ("share", "#a855f7"), "look": ("palette", "#7c8cff"),
+             "notify": ("bell", "#f59e0b"), "shortcuts": ("keyboard", "#64748b"), "ai": ("sparkles", "#b16cff"), "p2p": ("refresh", "#14b8a6"),
+             "updates": ("bolt", "#22c55e"), "maintenance": ("gear", "#94a3b8")}
+
+
+def fold(text: str) -> str:
+    """Texte comparable : sans accents ni majuscules."""
+    return "".join(c for c in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(c))
 
 
 class _Signals(QObject):
@@ -78,7 +92,9 @@ class SettingsDialog(QDialog):
         self._order = list(pages)
         self.nav = QListWidget()
         self.nav.setObjectName("settingsnav")
-        self.nav.setFixedWidth(224)
+        self.nav.setFixedWidth(236)
+        self.nav.setIconSize(QSize(28, 28))
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav.setFocusPolicy(Qt.NoFocus)
         dim = self.palette().color(QPalette.ColorRole.PlaceholderText)
         for caption, entries in ((tr("Messagerie"), (("accounts", tr("Comptes")), ("identities", tr("Identités d'envoi")), ("signatures", tr("Signatures")),
@@ -96,7 +112,8 @@ class SettingsDialog(QDialog):
             head.setFlags(Qt.NoItemFlags)                  # titre de groupe : ni sélectionnable ni cliquable
             self.nav.addItem(head)
             for key, label in entries:
-                it = QListWidgetItem(label)
+                it = QListWidgetItem(label.replace("✨ ", ""))
+                it.setIcon(TL.nav_icon(*NAV_ICONS[key]))
                 it.setData(ROLE, self._order.index(key))
                 self.nav.addItem(it)
         self.nav.currentItemChanged.connect(lambda cur, _p=None: cur is not None and cur.data(ROLE) is not None and self.stack.setCurrentIndex(cur.data(ROLE)))
@@ -109,12 +126,63 @@ class SettingsDialog(QDialog):
         row.addWidget(close)
         right.addLayout(row)
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(14, 14, 14, 12)
-        lay.setSpacing(14)
-        lay.addWidget(self.nav)
+        lay.setContentsMargins(18, 18, 18, 14)
+        lay.setSpacing(22)
+        self.find = QLineEdit()                               # retrouve un réglage dans les 18 pages, d'après tous leurs textes
+        self.find.setObjectName("search")
+        self.find.setPlaceholderText(tr("Rechercher un réglage"))
+        self.find.setClearButtonEnabled(True)
+        self.find.addAction(UI.icon("search", main.t["dim"], size=16), QLineEdit.LeadingPosition)
+        self.find.textChanged.connect(self._filter_nav)
+        self.find.returnPressed.connect(self._first_found)
+        left = QVBoxLayout()
+        left.setSpacing(10)
+        left.addWidget(self.find)
+        left.addWidget(self.nav, 1)
+        self.find.setFixedWidth(236)
+        lay.addLayout(left)
         lay.addLayout(right, 1)
         self._reload_accounts()
         self._goto(0)
+        self._states = QTimer(self)                            # état des boîtes tenu à jour pendant que la fenêtre est ouverte
+        self._states.timeout.connect(lambda: self.acc_list.viewport().update())
+        self._states.start(2000)
+
+    def _page_text(self, index):
+        """Tous les textes visibles d'une page (titres, cases, boutons, listes), sans accents ni majuscules ; ni adresses ni mots de passe."""
+        cache = self.__dict__.setdefault("_texts", {})
+        if index not in cache:
+            page, words = self.stack.widget(index), []
+            for kind in (QLabel, QCheckBox, QPushButton):
+                words += [w.text() for w in page.findChildren(kind)]
+            for box in page.findChildren(QComboBox):
+                words += [box.itemText(i) for i in range(min(box.count(), 40))]
+            cache[index] = fold(" ".join(words))
+        return cache[index]
+
+    def _filter_nav(self, text):
+        """Ne garde que les pages qui parlent de tous les mots tapés ; un titre de groupe disparaît avec sa dernière page."""
+        want, head, seen = fold(text).split(), None, False
+        for r in range(self.nav.count()):
+            it = self.nav.item(r)
+            if it.data(ROLE) is None:
+                if head is not None:
+                    head.setHidden(not seen)
+                head, seen = it, False
+                continue
+            ok = all(x in fold(it.text()) + " " + self._page_text(it.data(ROLE)) for x in want)
+            it.setHidden(not ok)
+            seen = seen or ok
+        if head is not None:
+            head.setHidden(not seen)
+
+    def _first_found(self):
+        # une page dont le TITRE correspond passe avant celles qui en parlent seulement
+        found = [self.nav.item(r) for r in range(self.nav.count()) if self.nav.item(r).data(ROLE) is not None and not self.nav.item(r).isHidden()]
+        want = fold(self.find.text())
+        found.sort(key=lambda it: want not in fold(it.text()))
+        if found:
+            self.nav.setCurrentItem(found[0])
 
     def _goto(self, index):
         """Affiche la page d'indice `index` de la pile et met la navigation en face."""
@@ -136,11 +204,9 @@ class SettingsDialog(QDialog):
 
     # ------------------------------------------------------------ comptes
     def _accounts_tab(self):
-        page = Page(tr("Comptes"), tr("Vos adresses e-mail : choisissez un compte dans la liste pour le modifier, ou ajoutez-en un."))
+        page = Page(tr("Comptes"), tr("Vos adresses et leur état. Cliquez sur une carte pour la modifier."))
         c = page.card(tr("Vos comptes"))
-        self.acc_list = QListWidget()
-        self.acc_list.setMinimumHeight(120)
-        self.acc_list.setMaximumHeight(170)
+        self.acc_list = TL.AccountList(lambda: self.main.t, lambda aid: TL.account_state(self.main.engine, aid))
         self.acc_list.currentRowChanged.connect(self._acc_selected)
         add = QPushButton(tr("＋ Ajouter un compte"))
         add.clicked.connect(self._add_account)
@@ -174,14 +240,30 @@ class SettingsDialog(QDialog):
         form.addRow(tr("Identifiant"), self.f_user)
         form.addRow(tr("Mot de passe"), self.f_pass)
 
-        c = page.card(tr("Serveurs"), tr("Préremplis quand vous choisissez un fournisseur ; à modifier seulement pour un serveur particulier."))
+        self.srv_toggle = QPushButton(tr("Réglages du serveur"))
+        self.srv_toggle.setObjectName("flat")
+        self.srv_toggle.setCheckable(True)
+        self.srv_toggle.setCursor(Qt.PointingHandCursor)
+        c.add(self.srv_toggle)
+        c.addLayout(self._account_actions())
+        c.add(self.status)
+        self.srv_card = c = page.card(tr("Serveurs"), tr("Préremplis quand vous choisissez un fournisseur ; à modifier seulement pour un serveur particulier."))
+        self.srv_toggle.toggled.connect(self._show_servers)
+        self._show_servers(False)
         form = c.form()
         form.addRow(tr("Serveur IMAP"), self.f_ihost)
         form.addRow(tr("Port IMAP"), self.f_iport)
         form.addRow(tr("Serveur SMTP"), self.f_shost)
         form.addRow(tr("Port SMTP"), self.f_sport)
         form.addRow("", self.f_ssl)
+        return page.finish()
 
+    def _show_servers(self, on):
+        self.srv_card.setVisible(on)
+        self.srv_toggle.setIcon(UI.icon("chevron" if on else "gear", self.main.t["dim"], self.main.t["accent"], 16))
+
+    def _account_actions(self):
+        """Boutons du compte affiché (se connecter, tester, enregistrer, supprimer) et ligne d'état."""
         self.oauth_btn = QPushButton()
         self.oauth_btn.clicked.connect(self._oauth_login)
         self.test_btn, self.save_btn, self.rm_btn = QPushButton(tr("Tester la connexion")), QPushButton(tr("Enregistrer")), QPushButton(tr("Supprimer ce compte"))
@@ -191,15 +273,14 @@ class SettingsDialog(QDialog):
         self.rm_btn.clicked.connect(self._remove)
         self.status = QLabel()
         self.status.setWordWrap(True)
-        c = page.card(tr("Actions"))
+        self.rm_btn.setObjectName("danger")
         btns = QHBoxLayout()
+        btns.setContentsMargins(0, 8, 0, 0)
         for b in (self.oauth_btn, self.test_btn, self.save_btn):
             btns.addWidget(b)
         btns.addStretch(1)
         btns.addWidget(self.rm_btn)
-        c.addLayout(btns)
-        c.add(self.status)
-        return page.finish()
+        return btns
 
     def _say(self, text, error=False):
         self.status.setText(text)
@@ -213,6 +294,7 @@ class SettingsDialog(QDialog):
             it.setData(Qt.UserRole, a)
             self.acc_list.addItem(it)
         self.acc_list.blockSignals(False)
+        self.acc_list.fit()
         row = next((i for i, a in enumerate(self.cfg["accounts"]) if a["id"] == select), 0) if self.cfg["accounts"] else -1
         self.acc_list.setCurrentRow(row)
         if row < 0:
@@ -261,6 +343,7 @@ class SettingsDialog(QDialog):
             self.f_iport.setValue(p["imap_port"])
             self.f_shost.setText(p["smtp_host"])
             self.f_sport.setValue(p["smtp_port"])
+        self.srv_toggle.setChecked(not self.f_ihost.text().strip())       # fournisseur inconnu : l'adresse du serveur est à saisir, les champs s'ouvrent
         self._oauth_ui()
 
     def _oauth_ui(self):
@@ -279,6 +362,8 @@ class SettingsDialog(QDialog):
 
     def _collect(self):
         a, err = A.collect(self.current, self._form(), self._oauth)
+        if err and not (self.f_ihost.text().strip() and self.f_shost.text().strip()):
+            self.srv_toggle.setChecked(True)                  # l'erreur porte sur un champ replié : on le montre
         if err:
             self._say(err, True)
         return a
@@ -441,10 +526,13 @@ class SettingsDialog(QDialog):
     def _look_tab(self):
         page = Page(tr("Apparence"), tr("L'aspect de MintMail et son comportement au quotidien. Les changements s'appliquent tout de suite."))
         form = page.card(tr("Thème")).form()
-        style = self._combo([(k, v["label"]) for k, v in STYLES.items()], "style")
+        style = TL.StylePicker(self.cfg, STYLES, self.main.system_dark)
+        style.picked.connect(lambda k: (self._set("style", k), accent.update()))
         mode = self._combo(A.THEMES, "theme")
         dens = self._combo(A.DENSITIES, "density")
-        accent = self._combo([(c, n) for n, c in ACCENTS], "accent")
+        accent = TL.AccentPicker(self.cfg, ACCENTS)
+        accent.picked.connect(lambda c: (self._set("accent", c), style.update()))
+        mode.currentIndexChanged.connect(lambda _i: style.update())
         form.addRow(tr("Style visuel"), style)
         form.addRow(tr("Mode"), mode)
         form.addRow(tr("Densité de la liste"), dens)

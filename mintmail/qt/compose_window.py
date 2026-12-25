@@ -4,9 +4,9 @@ import datetime
 import os
 import time
 
-from PySide6.QtCore import QStringListModel, Qt, QTimer
+from PySide6.QtCore import QStringListModel, Qt, QTimer, QUrl
 from .. import shortcuts as SC
-from PySide6.QtGui import QAction, QKeySequence, QShortcut, QTextCharFormat, QFont
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence, QShortcut, QTextCharFormat, QFont
 from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSpinBox, QTextEdit, QToolButton, QVBoxLayout, QWidget,
                                QCalendarWidget, QInputDialog)
@@ -21,6 +21,7 @@ from . import sigimages as SI
 from . import ui_editor as ED
 from . import ui_fetch as F
 from . import ui_icons as UI
+from . import ui_tiles as TL
 from . import personal as P
 from ..util import text_to_html
 
@@ -80,13 +81,11 @@ class ComposeWindow(QMainWindow):
             #composeeditor { background: %(card)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; padding: 14px 18px; font-size: 14px; }
             #composeeditor:focus { border: 1px solid %(accent)s; }
             #composebar { background: %(card)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; }
-            #sendbtn { background: %(accent)s; color: %(on)s; border: none; border-radius: %(rp)dpx; padding: 9px 20px; font-weight: 700; }
+            #sendbtn { background: %(accent)s; color: %(on)s; border: none; border-radius: %(rsend)dpx; padding: 9px 20px; font-weight: 700; }
             #sendbtn:hover { background: %(accent)s; }
             #linkbtn { background: transparent; border: none; color: %(dim)s; padding: 4px 8px; font-size: 13px; }
             #linkbtn:hover { color: %(accent)s; }
-            #attchip { background: %(hover)s; border: none; border-radius: %(rp)dpx; padding: 5px 12px; color: %(text)s; }
-            #attchip:hover { background: %(line)s; }
-        """ % dict(th, rc=min(th["r"], 18) + (4 if th["r"] > 8 else 0)))
+        """ % dict(th, rc=min(th["r"], 18) + (4 if th["r"] > 8 else 0), rsend=min(th["rp"], 13)))
 
         def tool(layout, icon, text, shortcut, fn, checkable=False, owner=None, label=None, glyph=None, style=""):
             """Bouton lié à une action ; retourne l'action. `glyph` : lettre ou symbole parlant (B, I, U, S…) ; `label` : icône + mot à côté ;
@@ -247,7 +246,7 @@ class ComposeWindow(QMainWindow):
         self.att_scroll = QScrollArea()
         self.att_scroll.setWidgetResizable(True)
         self.att_scroll.setFrameShape(QFrame.NoFrame)
-        self.att_scroll.setFixedHeight(44)
+        self.att_scroll.setFixedHeight(66)
         self.att_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.att_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.att_box = QWidget()
@@ -261,7 +260,7 @@ class ComposeWindow(QMainWindow):
         bl = QHBoxLayout(bottom)
         bl.setContentsMargins(10, 8, 10, 8)
         bl.setSpacing(4)
-        self.send_btn = QPushButton(tr("Envoyer"))
+        self.send_btn = QPushButton("  " + tr("Envoyer"))
         self.send_btn.setObjectName("sendbtn")
         self.send_btn.setIcon(UI.icon("send", on, on, 16))
         self.send_btn.setDefault(True)
@@ -284,13 +283,33 @@ class ComposeWindow(QMainWindow):
         bl.addWidget(later)
         vsep(bl)
         tool(bl, "attach", tr("Joindre un fichier"), "Ctrl+Shift+A", self._attach, label=tr("Joindre"))
+        # réglages rares réunis dans un seul menu : accusé, priorité, signature, chiffrement ; le bouton dit lesquels sont actifs
+        self.opt_btn = QToolButton()
+        self.opt_btn.setIcon(UI.icon("gear", dim, accent, 18))
+        self.opt_btn.setIconSize(UI.icon_size(18))
+        self.opt_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.opt_btn.setPopupMode(QToolButton.InstantPopup)
+        self.opt_btn.setCursor(Qt.PointingHandCursor)
+        self.opt_menu = QMenu(self.opt_btn)
+        self.opt_menu.setToolTipsVisible(True)
+
+        def option(icon, text, tip):
+            a = self.opt_menu.addAction(UI.icon(icon, dim, accent, 18), text)
+            a.setCheckable(True)
+            a.setToolTip(tip)
+            a.toggled.connect(lambda _on: self._show_options())
+            return a
         self.pgp_sign = self.pgp_encrypt = None
         if pgp.available():                                        # gpg installé : signer / chiffrer en PGP/MIME (facultatif)
-            self.pgp_sign = tool(bl, "sign", tr("Signer ce message avec votre clé OpenPGP (gpg)"), None, lambda: None, checkable=True, label=tr("Signer"))
-            self.pgp_encrypt = tool(bl, "lock", tr("Chiffrer ce message : il faut la clé publique de chaque destinataire"), None, lambda: None, checkable=True, label=tr("Chiffrer"))
-        self.receipt_btn = tool(bl, "eye", tr("Demander un accusé de lecture (le logiciel du destinataire doit l'accepter)"), None, lambda: None, checkable=True, label=tr("Accusé"))
+            self.pgp_sign = option("sign", tr("Signer"), tr("Signer ce message avec votre clé OpenPGP (gpg)"))
+            self.pgp_encrypt = option("lock", tr("Chiffrer"), tr("Chiffrer ce message : il faut la clé publique de chaque destinataire"))
+        self.receipt_btn = option("eye", tr("Accusé de lecture"), tr("Demander un accusé de lecture (le logiciel du destinataire doit l'accepter)"))
         self.receipt_btn.setChecked(bool(self.engine.config.get("receipt_request", False)))
+        bl.addWidget(self.opt_btn)
         bl.addStretch(1)
+        self.size_lbl = QLabel()                                   # poids total des pièces jointes : rouge au-delà de ce que la plupart des serveurs acceptent
+        self.size_lbl.setObjectName("fieldlabel")
+        bl.addWidget(self.size_lbl)
         self.priority = 0
         self.prio_btn = QToolButton()
         self.prio_btn.setIcon(UI.icon("flag", dim, accent, 18))
@@ -301,10 +320,14 @@ class ComposeWindow(QMainWindow):
         pmenu = QMenu(self.prio_btn)
         for lv, nm in ((1, tr("❗ Haute : à traiter en premier")), (0, tr("Priorité normale")), (-1, tr("⬇ Basse : sans urgence"))):
             pmenu.addAction(nm, lambda v=lv: self._set_priority(v))
-        self.prio_btn.setMenu(pmenu)
-        bl.addWidget(self.prio_btn)
+        pmenu.setTitle(tr("Priorité"))
+        pmenu.setIcon(UI.icon("flag", dim, accent, 18))
+        self.opt_menu.addMenu(pmenu)
+        self.opt_btn.setMenu(self.opt_menu)
+        self.prio_btn.setParent(self)
+        self.prio_btn.hide()                                       # la priorité vit dans le menu Options
         self._set_priority(0)
-        tool(bl, "trash", tr("Supprimer le brouillon"), None, self._discard, label=tr("Supprimer"))
+        tool(bl, "trash", tr("Supprimer le brouillon"), None, self._discard)
         send_seq = SC.resolve(self.engine.config, "Ctrl+Return", SC.COMPOSE)
         if send_seq:
             QShortcut(QKeySequence(send_seq), self, activated=lambda: self.do_send(0))
@@ -526,18 +549,19 @@ class ComposeWindow(QMainWindow):
             it = self.att_lay.takeAt(0)
             if it.widget():
                 it.widget().deleteLater()
+        total = 0
         for i, p in enumerate(self.attachments):
-            size = human_size(os.path.getsize(p)) if os.path.exists(p) else ""
-            name = os.path.basename(p)
-            chip = QPushButton("%s  ·  %s  ✕" % (name if len(name) <= 32 else name[:29] + "…", size) if size else "%s  ✕" % name)
-            chip.setObjectName("attchip")
-            chip.setIcon(UI.icon("attach", self.main.t["dim"], self.main.t["dim"], 14))
-            chip.setCursor(Qt.PointingHandCursor)
-            chip.setToolTip(tr("Cliquer pour retirer cette pièce jointe") + "\n" + p)
-            chip.clicked.connect(lambda _c=False, i=i: self._remove_attachment(i))
-            self.att_lay.addWidget(chip)
+            n = os.path.getsize(p) if os.path.exists(p) else 0
+            total += n
+            tile = TL.FileTile(self.main.t, os.path.basename(p), human_size(n) if n else "—", p, removable=True, tip=p, width=230)
+            tile.removed.connect(lambda i=i: self._remove_attachment(i))
+            tile.clicked.connect(lambda p=p: QDesktopServices.openUrl(QUrl.fromLocalFile(p)) if os.path.exists(p) and TL.file_look(p)[2] else None)
+            self.att_lay.addWidget(tile)
         self.att_lay.addStretch(1)
         self.att_scroll.setVisible(bool(self.attachments))
+        self.size_lbl.setText((tr("%s joints") % human_size(total)) if total else "")
+        self.size_lbl.setStyleSheet("color: #ef4444; font-weight: 700;" if total > 20_000_000 else "")
+        self.size_lbl.setToolTip(tr("La plupart des serveurs refusent plus de 20 à 25 Mo.") if total > 20_000_000 else "")
 
     def _remove_attachment(self, i):
         if 0 <= i < len(self.attachments):
@@ -613,6 +637,7 @@ class ComposeWindow(QMainWindow):
         """Priorité du message envoyé (en-têtes X-Priority / Importance) ; le bouton dit où on en est."""
         self.priority = level
         self.prio_btn.setText(tr("Priorité : %s") % PR.label(level))
+        self._show_options()
         self.prio_btn.setToolTip(tr("Priorité du message : le destinataire verra une marque d'urgence si son logiciel le permet"))
 
     def _outgoing(self):
@@ -628,6 +653,13 @@ class ComposeWindow(QMainWindow):
             old, self.server_draft = self.server_draft, None
             self.engine.cache.delete(old.id)
             self.main.run_bg(lambda: self.engine.drop_draft(old), lambda _r, _e: None)
+
+    def _show_options(self):
+        """Le bouton Options nomme ce qui est actif : rien d'important n'est caché dans le menu."""
+        on = [a.text() for a in (self.receipt_btn, self.pgp_sign, self.pgp_encrypt) if a is not None and a.isChecked()] if hasattr(self, "receipt_btn") else []
+        if getattr(self, "priority", 0):
+            on.append(tr("Priorité : %s") % PR.label(self.priority))
+        self.opt_btn.setText(tr("Options") + ("  ·  " + ", ".join(on) if on else ""))
 
     def _discard(self):
         self._discard_quiet()

@@ -1,9 +1,11 @@
 """Thème de l'interface Qt SANS Qt : couleurs et feuille de style (QSS) construites à partir des mêmes styles que l'interface GTK
 (Aurora, Papier, Terminal ; clair / sombre ; couleur d'accent). Testé partout : aucune couleur n'est laissée dans un format que Qt ne lit pas."""
 import re
+from pathlib import Path
 
 from ..themes import AVATARS, DEFAULT_STYLE, NAV_TINTS, STYLES
 
+CHECK = (Path(__file__).resolve().parent.parent / "icons" / "check.png").as_posix()      # coche blanche des cases (Qt veut un fichier)
 _RGBA = re.compile(r"rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)")
 
 
@@ -140,27 +142,36 @@ QScrollBar::handle:vertical:hover { background: %(dim)s; }
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: none; height: 0; width: 0; border: none; }
 QScrollBar:horizontal { height: 0; }
 QSplitter::handle { background: transparent; }
-#settingsnav { background: %(side)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; padding: 8px; }
-#settingsnav::item { padding: 9px 12px; border-radius: %(rs)dpx; margin: 1px 0; }
+#settingsnav { background: transparent; border: none; padding: 0; }
+#settingsnav::item { padding: 5px 8px; border-radius: %(rs)dpx; margin: 1px 0; }
 #settingsnav::item:hover { background: %(hover)s; }
-#settingsnav::item:selected, #settingsnav::item:selected:active, #settingsnav::item:selected:!active { background: %(hover)s; color: %(accent)s; font-weight: 700; }
-#settingscard { background: %(card)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; }
+#settingsnav::item:selected, #settingsnav::item:selected:active, #settingsnav::item:selected:!active { background: %(navsel)s; color: %(ink)s; font-weight: 700; }
+#settingscard { background: %(panel)s; border: none; border-radius: %(rc)dpx; }
 #settingscard QCheckBox, #settingscard QLabel { background: transparent; }
 #cardtitle { font-size: 15px; font-weight: 700; }
-#pagetitle { font-size: 22px; font-weight: 800; }
+#pagetitle { font-size: 24px; font-weight: 800; }
 #settingspage { background: transparent; }
-QScrollArea { background: transparent; border: none; }
+QScrollArea, QScrollArea > QWidget#qt_scrollarea_viewport, QScrollArea > QWidget > QWidget { background: transparent; border: none; }
+#filetile { background: %(field)s; border: 1px solid %(line)s; border-radius: %(rtile)dpx; }
+#filetile:hover { background: %(hover)s; border: 1px solid %(accent)s; }
+QListWidget#accountcards { background: transparent; }
+QPushButton#danger { background: transparent; border: none; border-radius: %(rs)dpx; padding: 7px 12px; color: %(danger)s; font-weight: 600; }
+QPushButton#danger:hover { background: %(hover)s; }
+QPushButton#danger:disabled { color: %(line)s; }
+QPushButton#replybtn { background: %(hover)s; border: none; border-radius: %(rchip)dpx; padding: 8px 16px; color: %(ink)s; font-weight: 700; }
+QPushButton#replybtn:hover { background: %(line)s; }
 QTabWidget::pane { border: 1px solid %(line)s; border-radius: %(rc)dpx; top: -1px; }
 QTabBar::tab { background: transparent; padding: 9px 16px; color: %(dim)s; border: none; }
 QTabBar::tab:selected { color: %(accent)s; border-bottom: 2px solid %(accent)s; }
 QCheckBox { spacing: 8px; background: transparent; }
-QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid %(dim)s; border-radius: 4px; background: %(field)s; }
-QCheckBox::indicator:checked { background: %(accent)s; border-color: %(accent)s; }
+QCheckBox::indicator { width: 17px; height: 17px; border: 1px solid %(dim)s; border-radius: 5px; background: %(field)s; }
+QCheckBox::indicator:checked { background: %(accent)s; border-color: %(accent)s; image: url("%(check)s"); }
 QCalendarWidget QWidget { background: %(card)s; }
 QToolBar { background: transparent; border: none; spacing: 4px; padding: 6px 10px; }
 QStatusBar { background: transparent; color: %(dim)s; }
 QStatusBar::item { border: none; }
-""" % dict(t, r=r, rs=rs, rp=rp, rc=min(r, 18) + (4 if r > 8 else 0), rchip=min(rp, 12)) + (_FLAT_QSS % t if t.get("flat") else "")
+""" % dict(t, r=r, rs=rs, rp=rp, rc=min(r, 18) + (4 if r > 8 else 0), rchip=min(rp, 12), rtile=min(r, 12), danger=readable("#ef4444", t["card"]), check=CHECK,
+           navsel=_over("#2c" + t["accent"][1:], t["bg"]) if re.fullmatch(r"#[0-9a-fA-F]{6}", t["accent"] or "") else t["hover"]) + (_FLAT_QSS % t if t.get("flat") else "")
 
 
 # Ardoise (façon Spark) : panneaux à plat sans filet, barre latérale plus sombre collée au bord, titre de vue plus grand

@@ -3,14 +3,14 @@ Aujourd'hui, Agenda, Nouvel événement, Ajouter une tâche, aperçu de pièce j
 import datetime
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QGuiApplication, QIcon, QPixmap
+from PySide6.QtGui import QGuiApplication, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
 from ..i18n import tr
 from . import organizer as O
-
-KIND_ICON = {"image": "🖼", "text": "📄", "pdf": "📕", "archive": "🗜", "file": "📎"}
+from . import theme as T
+from .ui_tiles import FileTile
 
 
 def _clear(layout):
@@ -83,10 +83,10 @@ class MessageExtras(QFrame):
         self.att_scroll = QScrollArea()
         self.att_scroll.setWidgetResizable(True)
         self.att_scroll.setFrameShape(QFrame.NoFrame)
-        self.att_scroll.setFixedHeight(62)
-        self.att_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.att_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         inner = QWidget()
-        self.att_row = QHBoxLayout(inner)
+        self.att_row = QVBoxLayout(inner)                     # une tuile par fichier, l'une sous l'autre ; au-delà de quatre, la zone défile
+        self.att_row.setSpacing(6)
         self.att_row.setContentsMargins(0, 0, 0, 0)
         self.att_scroll.setWidget(inner)
         lay.addWidget(self.att_scroll)
@@ -148,22 +148,13 @@ class MessageExtras(QFrame):
     def _attachments(self, chips, total, msg):
         _clear(self.att_row)
         self.att_scroll.setVisible(bool(chips))
+        t = getattr(self.window(), "t", None) or T.resolve({})
         for c in chips:
-            b = QPushButton()
-            b.setObjectName("chip")
-            label = "%s %s\n%s" % (KIND_ICON.get(c["kind"], "📎"), c["name"][:36], c["size"])
-            b.setText(label)
-            if c["kind"] == "image" and c["exists"]:
-                pm = QPixmap(c["att"]["path"])
-                if not pm.isNull():
-                    b.setIcon(QIcon(pm.scaled(36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
-                    b.setText("%s\n%s" % (c["name"][:36], c["size"]))
-            if c["risk"] != "ok":
-                b.setToolTip(tr("Fichier à risque : MintMail demande confirmation ou refuse de l'ouvrir."))
-            else:
-                b.setToolTip(tr("Cliquer pour ouvrir · clic droit : enregistrer, copier le chemin · glisser vers un dossier"))
+            tip = tr("Fichier à risque : MintMail demande confirmation ou refuse de l'ouvrir.") if c["risk"] != "ok" \
+                else tr("Cliquer pour ouvrir · clic droit : enregistrer, copier le chemin · glisser vers un dossier")
+            b = FileTile(t, c["name"], ("⚠ " if c["risk"] != "ok" else "") + c["size"], c["att"]["path"] if c["exists"] else "", tip=tip)
             b.setEnabled(c["exists"])
-            b.clicked.connect(lambda _c=False, a=c["att"]: self.attachment.emit(a, "open"))
+            b.clicked.connect(lambda a=c["att"]: self.attachment.emit(a, "open"))
             b.setContextMenuPolicy(Qt.CustomContextMenu)
             b.customContextMenuRequested.connect(lambda pos, a=c["att"], w=b: self._menu(w, pos, a))
             self.att_row.addWidget(b)
@@ -173,6 +164,7 @@ class MessageExtras(QFrame):
             allb.clicked.connect(self.save_all.emit)
             self.att_row.addWidget(allb)
         self.att_row.addStretch(1)
+        self.att_scroll.setFixedHeight(min(4, len(chips)) * 60 + (40 if len(chips) > 1 else 0))
 
     def _menu(self, w, pos, a):
         m = QMenu(w)

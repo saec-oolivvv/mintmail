@@ -39,6 +39,7 @@ from .ui_updates import UpdateBanner
 from .ui_assistant import AssistantPanel
 from .ui_grouprows import GroupRows
 from .ui_hero import Hero
+from . import ui_tiles as TL
 from .ui_readercard import QuickReply, ReaderCard
 from . import navtree as NT
 from . import gestures as GS
@@ -265,7 +266,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.rail, self.category, self.sync_engine, self._p2p_job = bool(self.config.get("rail")), None, None, None
         self.view_key, self.account, self.load_images, self.current = "inbox", "all", False, None
         self._busy, self._kept, self._tick, self._sending, self._composers = False, set(), 0, False, []
-        self.t = T.resolve(self.config, QApplication.palette().window().color().lightness() < 128)
+        self.t = T.resolve(self.config, self.system_dark())
         self.setWindowTitle("%s %s (Qt)" % (APP_NAME, __version__))
         self.setWindowIcon(AI.load())
         self.resize(1360, 840)
@@ -541,6 +542,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.reply_buttons = [self._tool("↩", tr("Répondre"), "R", lambda: self.reply(), self_layout=rb, label=True),
                               self._tool("↩↩", tr("Répondre à tous"), "A", lambda: self.reply(True), self_layout=rb),
                               self._tool("→", tr("Transférer"), "F", lambda: self.forward(), self_layout=rb)]
+        self.reply_buttons[0].setObjectName("replybtn")            # l'action principale se voit ; les deux autres restent discrètes
+        self._iconed = [(b, n, s, "ink" if b is self.reply_buttons[0] else c) for b, n, s, c in self._iconed]
         headrow = QHBoxLayout()
         headrow.setContentsMargins(24, 16, 18, 12)
         headrow.setSpacing(14)
@@ -552,7 +555,10 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         headrow.addWidget(self.reader_back, 0, Qt.AlignTop)
         headrow.addWidget(self.avatar, 0, Qt.AlignTop)
         headrow.addWidget(self.head, 1)
-        headrow.addLayout(rb)
+        rbox = QVBoxLayout()                                 # aligné en haut, à hauteur de l'objet
+        rbox.addLayout(rb)
+        rbox.addStretch(1)
+        headrow.addLayout(rbox)
         self.info_btn = self._with_icon(QPushButton("ⓘ"), "info", 18)                       # affiche / masque la colonne d'informations
         self.info_btn.setObjectName("flat")
         self.info_btn.setCheckable(True)
@@ -798,6 +804,19 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         b.action = a
         return b
 
+    @staticmethod
+    def system_dark() -> bool:
+        """Le bureau est-il en sombre ? (Lu une fois au départ : ensuite la palette de l'application est la nôtre.)"""
+        app = QApplication.instance()
+        if app is None:
+            return False
+        scheme = getattr(app.styleHints(), "colorScheme", lambda: None)()
+        if scheme in (Qt.ColorScheme.Dark, Qt.ColorScheme.Light):
+            return scheme == Qt.ColorScheme.Dark
+        if app.property("mm_dark") is None:
+            app.setProperty("mm_dark", app.palette().window().color().lightness() < 128)
+        return bool(app.property("mm_dark"))
+
     def _with_icon(self, button, name, size=18, color="dim", keep=None):
         """Remplace le symbole d'un bouton par une icône vectorielle aux couleurs du thème (sans QtSvg, le symbole reste). keep : texte à garder."""
         ic = UI.icon(name, self.t[color], self.t["accent"] if color == "dim" else self.t[color], size)
@@ -811,7 +830,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
 
     def apply_theme(self):
         """Applique le style (Aurora, Papier ou Terminal ; clair ou sombre ; accent) à toute l'application Qt."""
-        self.t = T.resolve(self.config, QApplication.palette().window().color().lightness() < 128)
+        self.t = T.resolve(self.config, self.system_dark())
         if hasattr(self, "refresh_btn"):
             self.refresh_btn.setIcon(UI.icon("refresh", self.t["dim"], self.t["accent"], 20))
         for b, name, size, color in getattr(self, "_iconed", ()):
@@ -821,6 +840,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.group_rows.retint()
         app = QApplication.instance()
         if app is not None:
+            app.setPalette(TL.app_palette(self.t))
             app.setStyleSheet(T.build_qss(self.t))
         self.list.itemDelegate().h = T.row_height(self.config.get("density") or "comfortable")
         for view in (self.list, self.folders):

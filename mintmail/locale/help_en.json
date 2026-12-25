@@ -5,6 +5,10 @@
    "title": "Getting started",
    "items": [
     [
+     "The state of your addresses",
+     "Settings → Accounts: each address is a card. Green dot: checked, with the time. Red dot: in error, with the reason. Server addresses are folded under “Server settings”; they open by themselves for an unknown provider."
+    ],
+    [
      "Add your email account",
      "Settings (⚙ or Ctrl+,) → Accounts → “＋ Add an account”.\n• Choose the provider: the IMAP/SMTP servers fill in by themselves (Gmail, Outlook, Yahoo, iCloud, OVH, Infomaniak…). Other provider: enter the servers and ports by hand.\n• Click “Test the connection” (IMAP + SMTP) then “Save”. The first synchronization starts right away.\n• Gmail, Yahoo, iCloud: create an “app password” in the account's security settings and use it instead of your usual password — or, for Gmail and Outlook, choose the “OAuth” provider (see “Google / Microsoft sign-in”).\n• Several accounts: add them all; the side panel shows one colored circle per account and the unified inbox merges them."
     ],
@@ -148,6 +152,10 @@
    "id": "write",
    "title": "Compose and send",
    "items": [
+    [
+     "Message options",
+     "The “Options” button of the composer holds the read receipt, the priority and, if gpg is installed, signing and encryption. The button names what is active. Attached files appear as tiles, with their total size at the bottom of the window."
+    ],
     [
      "Drafts on all your devices",
      "“Save” stores the draft in your mailbox's Drafts folder: you can finish it on your phone, and the other way round. It disappears everywhere once the message is sent. While you write, a copy is kept on this computer every 20 seconds, so an interruption no longer loses your text."
@@ -388,6 +396,10 @@
    "id": "look",
    "title": "Appearance and settings",
    "items": [
+    [
+     "Finding a setting",
+     "At the top left of Settings, “Search settings” keeps only the pages that mention it; Enter opens the first one. Type for example “receipt”, “sound” or “swipe”."
+    ],
     [
      "Welcome banner and quick buttons",
      "In full width, the inbox opens on a banner whose sky follows the time of day, with your unread messages and those received today. Settings → Appearance to hide it. When you point at a message, three buttons appear on the right: archive, delete, pin. One click is enough, without opening the message. Unread messages stand on a stronger background, read ones fade back."

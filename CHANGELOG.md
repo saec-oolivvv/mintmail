@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.59.0
+- Paramètres redessinés : navigation avec icônes, recherche d'un réglage dans toutes les pages, adresses en cartes avec leur état (relevée à telle heure, en erreur et pourquoi), styles choisis sur aperçu.
+- Rédaction plus simple : accusé de lecture, priorité, signature et chiffrement réunis dans « Options » ; fichiers joints en vignettes, avec leur poids total.
+- Lecture : « Répondre » mis en avant, pièces jointes en tuiles avec leur type ou leur image.
+- Corrigé : bandes grises autour des pièces jointes et titres invisibles quand le bureau n'a pas les mêmes couleurs que MintMail ; pages de réglages coupées dans une petite fenêtre ; cases cochées sans coche.
+
 ## 1.58.0
 - Nouvelle apparence : bandeau d'accueil dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui (Paramètres → Apparence pour le masquer).
 - Vraies icônes de couleur dans la barre latérale et les barres d'outils ; liste plus calme, où les messages non lus ressortent.

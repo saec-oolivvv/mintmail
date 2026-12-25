@@ -1,7 +1,11 @@
-# Aide de MintMail 1.57.0
+# Aide de MintMail 1.58.0
 _Généré par `make docs` depuis l'aide intégrée (touche F1 dans l'application)._
 
 ## Premiers pas
+
+### L'état de vos adresses
+
+Paramètres → Comptes : chaque adresse est une carte. Point vert : relevée, avec l'heure. Point rouge : en erreur, avec la raison. Les adresses de serveur sont repliées sous « Réglages du serveur » ; elles s'ouvrent seules pour un fournisseur inconnu.
 
 ### Ajouter votre compte mail
 
@@ -24,7 +28,8 @@ Paramètres → Comptes → fournisseur « Gmail — connexion Google (OAuth) »
 
 ### Mode démonstration
 
-Sans compte configuré, MintMail affiche des messages d'exemple pour essayer l'interface (dossiers, IA, rédaction). Ajouter un vrai compte remplace automatiquement la démo.
+Sans compte configuré, MintMail affiche des messages d'exemple pour essayer l'interface (dossiers, IA, rédaction). Ajouter un vrai compte remplace automatiquement la démo.  
+Astuce : Ctrl+K ouvre la palette de commandes ; tapez quelques lettres pour trouver n'importe quelle action.
 
 ### Découvrir la fenêtre
 
@@ -33,8 +38,7 @@ Sans compte configuré, MintMail affiche des messages d'exemple pour essayer l'i
 • Liste des messages au centre, lecteur à droite. Les séparateurs se déplacent à la souris et la position est retenue.  
 • Un clic ouvre toujours le message. Le mode sélection (touche X ou bouton) affiche des cases à cocher pour agir sur plusieurs messages.  
 • Menu ☰ : palette de commandes, paramètres (aussi en fenêtre séparée), clair / sombre, tout marquer comme lu, journal d'erreurs, à propos.  
-• Fenêtre étroite : la barre latérale se replie et le lecteur passe en pleine largeur (bouton Retour). F11 : plein écran.  
-Astuce : Ctrl+K ouvre la palette de commandes ; tapez quelques lettres pour trouver n'importe quelle action.
+• Fenêtre étroite : la barre latérale se replie et le lecteur passe en pleine largeur (bouton Retour). F11 : plein écran.
 
 ### Disposition de la liste et du lecteur
 
@@ -225,6 +229,10 @@ Ctrl+B             Barre latérale réduite / étendue
 ```
 
 ## Rédiger et envoyer
+
+### Options d'un message
+
+Le bouton « Options » de la rédaction réunit l'accusé de lecture, la priorité et, si gpg est installé, la signature et le chiffrement. Le bouton nomme ce qui est actif. Les fichiers joints apparaissent en vignettes, avec leur poids total en bas de la fenêtre.
 
 ### Brouillons sur tous vos appareils
 
@@ -500,6 +508,10 @@ Paramètres → Application → Maintenance :
 
 ## Apparence et réglages
 
+### Retrouver un réglage
+
+En haut à gauche des Paramètres, « Rechercher un réglage » ne garde que les pages qui en parlent ; Entrée ouvre la première. Tapez par exemple « accusé », « son » ou « glisser ».
+
 ### Bandeau d'accueil et boutons rapides
 
 En grand, la boîte de réception s'ouvre sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent.
@@ -648,7 +660,7 @@ Mise à jour : sudo apt install ./mintmail_X.Y.Z_all.deb (vos réglages et votre
 
 ## À propos et crédits
 
-### MintMail 1.57.0
+### MintMail 1.58.0
 
 Le client mail pour Linux Mint dont l'IA est l'ADN : il lit, trie, résume, classe, rédige et agit avec vous — toujours avec votre accord.  
 Application Qt (PySide6) / Python, sans service cloud imposé : vos mails, vos clés et vos réglages restent chez vous.

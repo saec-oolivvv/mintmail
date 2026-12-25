@@ -367,6 +367,7 @@ class Engine(OfflineMixin):
             try:
                 be = self.backend(a["id"])
             except Exception as e:
+                self.__dict__.setdefault("last_sync", {})[a["id"]] = (time.time(), str(e))
                 AC.LOG.finish(key, AC.ERR, "%s : %s" % (who, e), a["id"])
                 return 0, ["%s : %s" % (who, e)]
             changed = False
@@ -404,6 +405,7 @@ class Engine(OfflineMixin):
             if n_held:
                 AC.LOG.add(AC.INFO, AC.count_text(n_held, tr("%d message supprimé ou déplacé ici : le serveur le liste encore, il n'est pas ramené"),
                                                   tr("%d messages supprimés ou déplacés ici : le serveur les liste encore, ils ne sont pas ramenés")), a["id"])
+            self.__dict__.setdefault("last_sync", {})[a["id"]] = (time.time(), errors[0].split(" : ", 1)[-1] if errors else "")      # état montré dans Paramètres → Comptes
             if not errors:
                 AC.LOG.finish(key, AC.OK, AC.sync_summary(who, n_new, n_gone, 0), a["id"])
             else:
