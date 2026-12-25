@@ -33,7 +33,33 @@ def resolve(config, system_dark=False) -> dict:
     for k in ("side", "card", "panel", "hover", "field"):
         t[k] = _over(t[k], t["bg"])
     t["line"] = _over(t["line"], t["bg"])
+    t["ink"] = readable(t["accent"], t["card"])              # accent employé comme TEXTE : assombri ou éclairci jusqu'à être lisible
     return t
+
+
+def _lum(c: str) -> float:
+    v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+
+def contrast(a: str, b: str) -> float:
+    """Rapport de contraste WCAG entre deux couleurs #rrggbb (4,5 : texte lisible)."""
+    x, y = sorted((_lum(a), _lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+def readable(color: str, bg: str, ratio: float = 4.5) -> str:
+    """Même teinte, rapprochée du noir ou du blanc juste assez pour se lire sur `bg`."""
+    if not (re.fullmatch(r"#[0-9a-fA-F]{6}", color or "") and re.fullmatch(r"#[0-9a-fA-F]{6}", bg or "")):
+        return color
+    end, out = 0 if _lum(bg) > 0.35 else 255, color
+    for step in range(0, 21):
+        k = step / 20
+        out = "#%02x%02x%02x" % tuple(round(int(color[i:i + 2], 16) * (1 - k) + end * k) for i in (1, 3, 5))
+        if contrast(out, bg) >= ratio:
+            break
+    return out
 
 
 def _over(fg: str, bg: str) -> str:
@@ -47,7 +73,7 @@ def _over(fg: str, bg: str) -> str:
 
 
 def row_height(density="comfortable") -> int:
-    return {"compact": 62, "comfortable": 78, "spacious": 90}.get(density, 78)
+    return {"compact": 62, "comfortable": 78, "spacious": 88}.get(density, 78)
 
 
 def build_qss(t: dict) -> str:
@@ -59,17 +85,19 @@ QWidget { color: %(text)s; font-size: 14px; }
 QLabel { background: transparent; }
 #root { background: %(bg)s; }
 #sidebar, #listcol, #readerwrap, #assistant { background: %(panel)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; }
-#sidebar { background: %(side)s; }
+#sidebar { background: %(side)s; border: none; }
+#infocol, #infobody, #infocol > QWidget { background: transparent; border: none; }
+#factscard { background: %(card)s; border: none; border-radius: %(rc)dpx; }
 #readerhead { background: transparent; border: none; border-bottom: 1px solid %(line)s; border-radius: 0; }
 #brand { font-size: 18px; font-weight: 800; color: %(text)s; }
 #caption { color: %(dim)s; font-size: 11px; font-weight: 700; }
 #dim { color: %(dim)s; }
-#subject { font-size: 18px; font-weight: %(hw)s; }
+#subject { font-size: 20px; font-weight: %(hw)s; }
 #footer { color: %(dim)s; font-size: 12px; }
 #updatebanner { background: %(card)s; border-bottom: 1px solid %(line)s; }
 QProgressBar { background: %(line)s; border: none; border-radius: 3px; }
 QProgressBar::chunk { background: %(accent)s; border-radius: 3px; }
-#aicard { background: %(card)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; margin: 8px 16px 0 16px; }
+#aicard { background: %(card)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; margin: 0; }
 #aiwarn { color: #dc2626; font-weight: 700; }
 #assistanthead { background: transparent; border: none; border-bottom: 1px solid %(line)s; border-radius: 0; }
 #bubble_user { background: %(accent)s; color: %(on)s; border-radius: 16px; border-bottom-right-radius: 4px; padding: 10px 14px; }
@@ -95,7 +123,12 @@ QPushButton#flat, QToolButton#flat { background: transparent; border: none; bord
 QPushButton#flat:hover, QToolButton#flat:hover { background: %(hover)s; color: %(text)s; }
 QPushButton#flat:checked { background: %(hover)s; color: %(accent)s; }
 QPushButton#flat:disabled { color: %(line)s; }
-QPushButton#chip { background: %(hover)s; border: none; border-radius: %(rp)dpx; padding: 6px 14px; color: %(accent)s; font-weight: 600; }
+QPushButton#navbtn { background: transparent; border: none; border-radius: %(rs)dpx; padding: 9px 10px 9px 18px; text-align: left; font-weight: 600; }
+QPushButton#navbtn:hover { background: %(hover)s; }
+QPushButton#chip { background: %(hover)s; border: none; border-radius: %(rchip)dpx; padding: 6px 14px; color: %(ink)s; font-weight: 600; }
+QPushButton#chip:hover { background: %(accent)s; color: %(on)s; }
+QPushButton#grouprow { background: %(card)s; border: none; border-radius: %(rc)dpx; text-align: left; }
+QPushButton#grouprow:hover { background: %(hover)s; }
 QMenu { background: %(card)s; border: 1px solid %(line)s; border-radius: %(rc)dpx; padding: 8px; }
 QMenu::item { padding: 8px 24px; border-radius: %(rs)dpx; margin: 1px 0; }
 QMenu::item:selected { background: %(accent)s; color: %(on)s; }
@@ -127,7 +160,7 @@ QCalendarWidget QWidget { background: %(card)s; }
 QToolBar { background: transparent; border: none; spacing: 4px; padding: 6px 10px; }
 QStatusBar { background: transparent; color: %(dim)s; }
 QStatusBar::item { border: none; }
-""" % dict(t, r=r, rs=rs, rp=rp, rc=min(r, 18) + (4 if r > 8 else 0)) + (_FLAT_QSS % t if t.get("flat") else "")
+""" % dict(t, r=r, rs=rs, rp=rp, rc=min(r, 18) + (4 if r > 8 else 0), rchip=min(rp, 12)) + (_FLAT_QSS % t if t.get("flat") else "")
 
 
 # Ardoise (façon Spark) : panneaux à plat sans filet, barre latérale plus sombre collée au bord, titre de vue plus grand

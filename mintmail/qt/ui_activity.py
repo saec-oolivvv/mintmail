@@ -47,7 +47,8 @@ class ActivityStrip(QLabel):
             self._timer.setInterval(1000)
         if level == AC.BUSY:
             self._timer.setInterval(250)
-        self.setText("%s %s" % (icon, text))
+        fm, room = self.fontMetrics(), max(120, self.width() - 40)       # deux lignes au plus : au-delà, « … » (le détail est dans l'historique)
+        self.setText(fm.elidedText("%s %s" % (icon, text), Qt.ElideRight, int(room * 1.75)))
         self.setVisible(True)
 
 

@@ -350,14 +350,15 @@ class OrganizerMixin:
         self.rail = bool(rail)
         self.config["rail"] = self.rail
         self.config.save()
-        self.sidebar.setFixedWidth(64 if self.rail else 250)
+        self.sidebar.setFixedWidth(64 if self.rail else 252)
         self.nav_delegate.rail = self.rail
         for w in (self.brand_text, self.status, self.p2p_lbl):
             w.setVisible(not self.rail and (w is not self.p2p_lbl or bool(self.p2p_lbl.text())))
         self.activity.rail = self.rail
         self.activity.refresh()
-        self.new_btn.setText("✎" if self.rail else "✎   " + tr("Nouveau message"))
-        self.today_btn.setText("📅" if self.rail else "📅   " + tr("Aujourd'hui"))
+        for b, glyph, label in ((self.new_btn, "✎", tr("Nouveau message")), (self.today_btn, "📅", tr("Aujourd'hui"))):
+            glyph = "" if not b.icon().isNull() else glyph                # l'icône suffit ; le symbole ne sert que sans QtSvg
+            b.setText(glyph if self.rail else glyph + "  " + label if b is self.new_btn else glyph + "   " + label)
         for i in range(self.folders.count()):
             it = self.folders.item(i)
             it.setToolTip(it.text() if self.rail else "")

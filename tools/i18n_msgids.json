@@ -104,6 +104,9 @@
  "%d messages dans cette conversation": [
   "widgets.py"
  ],
+ "%d messages non lus": [
+  "ui_hero.py"
+ ],
  "%d messages sélectionnés": [
   "reader.py"
  ],
@@ -121,6 +124,9 @@
  ],
  "%d pair(s) statique(s) enregistré(s)": [
   "settings_extra.py"
+ ],
+ "%d reçus aujourd'hui": [
+  "ui_hero.py"
  ],
  "%d résultat%s pour « %s »": [
   "help_view.py"
@@ -169,6 +175,12 @@
  ],
  "1 heure": [
   "listing.py"
+ ],
+ "1 message non lu": [
+  "ui_hero.py"
+ ],
+ "1 reçu aujourd'hui": [
+  "ui_hero.py"
  ],
  "192.168.1.42 ou 192.168.1.42:54322": [
   "settings_extra.py"
@@ -579,6 +591,9 @@
  "Aérée": [
   "settings.py"
  ],
+ "Bandeau d'accueil au-dessus de la boîte de réception (il suit l'heure de la journée)": [
+  "settings_window.py"
+ ],
  "Bandeau de mise à jour : %s": [
   "entry.py"
  ],
@@ -631,6 +646,15 @@
  ],
  "Bloqué : ": [
   "listing.py"
+ ],
+ "Bon après-midi": [
+  "ui_hero.py"
+ ],
+ "Bonjour": [
+  "ui_hero.py"
+ ],
+ "Bonsoir": [
+  "ui_hero.py"
  ],
  "Boîte d'envoi": [
   "extras.py"
@@ -2683,6 +2707,9 @@
  ],
  "Tout": [
   "window.py"
+ ],
+ "Tout est lu": [
+  "ui_hero.py"
  ],
  "Tout est synchronisé automatiquement entre vos machines MintMail du même réseau dès qu'elles se voient : comptes (avec leurs mots de passe), signatures, IA (clé API), modèles de réponse rapide, règles, blocages, recherches enregistrées et apparence. Les suppressions sont propagées aussi. Les échanges sont authentifiés et chiffrés ; le courrier n'est pas échangé (chaque machine le télécharge depuis son serveur). Utilisez le même code de jumelage partout.": [
   "settings_extra.py"

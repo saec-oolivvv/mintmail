@@ -55,6 +55,14 @@ PATHS = {
     "check": '<polyline points="20 6 9 17 4 12"/>',
     "bell": '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
     "calendar": '<rect x="3" y="4" width="18" height="18" rx="2"/>' + _L(16, 2, 16, 6) + _L(8, 2, 8, 6) + _L(3, 10, 21, 10),
+    "inbox": '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    "gear": '<circle cx="12" cy="12" r="3.2"/>' + "".join(_L(*c) for c in ((12, 2, 12, 5), (12, 19, 12, 22), (2, 12, 5, 12), (19, 12, 22, 12), (4.9, 4.9, 7, 7), (17, 17, 19.1, 19.1), (4.9, 19.1, 7, 17), (17, 7, 19.1, 4.9)))
+            + '<circle cx="12" cy="12" r="7"/>',
+    "sort": _L(7, 4, 7, 20) + '<polyline points="3 16 7 20 11 16"/>' + _L(17, 20, 17, 4) + '<polyline points="13 8 17 4 21 8"/>',
+    "help": '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/>' + _L(12, 17, 12.01, 17),
+    "info": '<circle cx="12" cy="12" r="10"/>' + _L(12, 16, 12, 12) + _L(12, 8, 12.01, 8),
+    "back": _L(19, 12, 5, 12) + '<polyline points="12 19 5 12 12 5"/>',
+    "news": '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9h4"/>' + _L(10, 7, 18, 7) + _L(10, 12, 18, 12) + _L(10, 17, 15, 17),
     "x": _L(18, 6, 6, 18) + _L(6, 6, 18, 18),
 }
 
@@ -73,6 +81,19 @@ def _pixmap(name, color, size, dpr):
     renderer.render(p, QRectF(0, 0, size, size))                       # cadre explicite : sans lui, certaines versions de Qt dessinent deux fois trop grand et coupent l'icône
     p.end()
     return pm
+
+
+_pix = {}
+
+
+def pixmap(name, color, size=18, dpr=2.0):
+    """Image d'une icône pour les lignes peintes à la main (gardée en mémoire) ; None sans QtSvg."""
+    if QSvgRenderer is None or name not in PATHS:
+        return None
+    key = (name, color, size, dpr)
+    if key not in _pix:
+        _pix[key] = _pixmap(name, color, size, dpr)
+    return _pix[key]
 
 
 def icon(name, color="#6b7280", active=None, size=18, dpr=2.0):

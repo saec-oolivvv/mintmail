@@ -835,6 +835,12 @@ class Cache:
                 "snoozed": q("SELECT COUNT(*) FROM messages WHERE snoozed>?" + acc, [now] + a),
             }
 
+    def received_since(self, ts, account="all") -> int:
+        """Messages de la boîte de réception datés d'après `ts`."""
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM messages WHERE folder='inbox' AND date>=?" + ("" if account == "all" else " AND account=?"),
+                                   [ts] + ([] if account == "all" else [account])).fetchone()[0]
+
     def wake_snoozed(self):
         now = time.time()
         with self.lock:

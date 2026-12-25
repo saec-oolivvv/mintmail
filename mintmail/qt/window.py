@@ -1,5 +1,6 @@
 """Fenêtre Qt (PySide6) : dossiers · liste des messages · lecteur. Module principal de l'interface Qt.
 Le travail réseau tourne dans un fil de fond ; l'interface ne touche jamais le réseau."""
+import datetime
 import html as html_lib
 import os
 import re
@@ -37,6 +38,7 @@ from .updating import UpdateState, restart_command
 from .ui_updates import UpdateBanner
 from .ui_assistant import AssistantPanel
 from .ui_grouprows import GroupRows
+from .ui_hero import Hero
 from .ui_readercard import QuickReply, ReaderCard
 from . import navtree as NT
 from . import gestures as GS
@@ -61,10 +63,15 @@ from . import ui_badge as UB
 from .. import qtdeps as QD
 from ..store import DATA_DIR
 from .ui_palette import Palette
-from .ui_widgets import (AccountRole, AvatarWidget, CountRole, DepthRole, FoldedRole, InfoRole, KeyRole, KindRole, LabelRole, MessageDelegate, MessageList, NameRole,
+from .ui_widgets import (QUICK, AccountRole, AvatarWidget, CountRole, DepthRole, FoldedRole, InfoRole, KeyRole, KindRole, LabelRole, MessageDelegate, MessageList, NameRole,
                          NavDelegate, NavList, ToggleRole)
 
 IdRole = Qt.UserRole + 1
+
+
+# symbole d'un bouton d'action → icône vectorielle (le symbole reste si QtSvg manque)
+GLYPHS = {"↩": "reply", "↩↩": "replyall", "→": "forward", "🗄": "archive", "🗑": "trash", "⚠": "spam", "✔": "check", "⛔": "ban", "☆": "star", "📌": "pin",
+          "✉": "mail", "📁": "folder", "⋯": "more", "✨": "sparkles"}
 
 
 class MessageModel(QAbstractListModel):
@@ -267,7 +274,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         # -- barre latérale : marque, « Nouveau message », vues et dossiers, pied (état de synchronisation)
         side = QFrame()
         side.setObjectName("sidebar")
-        side.setFixedWidth(250)
+        side.setFixedWidth(252)
         sl = QVBoxLayout(side)
         sl.setContentsMargins(0, 18, 0, 10)
         sl.setSpacing(8)
@@ -282,7 +289,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         brow.addWidget(logo)
         brow.addWidget(brand, 1)
         sl.addLayout(brow)
-        self.new_btn = QPushButton("✎   " + tr("Nouveau message"))
+        self._iconed = []                                          # (bouton, icône, taille, couleur du thème) : redessinés à chaque changement de thème
+        self.new_btn = self._with_icon(QPushButton("  " + tr("Nouveau message")), "sign", 17, "on")
         self.new_btn.setObjectName("primary")
         self.new_btn.setCursor(Qt.PointingHandCursor)
         self.new_btn.clicked.connect(lambda: self.compose())
@@ -291,13 +299,13 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         nb.addWidget(self.new_btn)
         sl.addLayout(nb)
         self.brand_text = brand
-        self.today_btn = QPushButton("📅   " + tr("Aujourd'hui"))
-        self.today_btn.setObjectName("flat")
+        self.today_btn = self._with_icon(QPushButton("   " + tr("Aujourd'hui")), "calendar", 17)
+        self.today_btn.setObjectName("navbtn")
         self.today_btn.setCursor(Qt.PointingHandCursor)
         self.today_btn.setToolTip(tr("Aujourd'hui : agenda, priorités, tâches, relances") + "  (T)")
         self.today_btn.clicked.connect(lambda: self.show_today())
         tb = QHBoxLayout()
-        tb.setContentsMargins(14, 0, 14, 4)
+        tb.setContentsMargins(10, 0, 10, 2)
         tb.addWidget(self.today_btn)
         sl.addLayout(tb)
         self.sidebar = side
@@ -333,17 +341,17 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.undo_btn.clicked.connect(self._undo_send)
         self.undo_btn.hide()
         foot.addWidget(self.undo_btn)
-        self.sync_btn = QPushButton("⟳")
+        self.sync_btn = self._with_icon(QPushButton("⟳"), "refresh", 16)
         self.sync_btn.setObjectName("flat")
         self.sync_btn.setToolTip(tr("Synchronisation…").rstrip("…"))
         self.sync_btn.clicked.connect(lambda: self.sync())
         foot.addWidget(self.sync_btn)
-        self.settings_btn = QPushButton("⚙")
+        self.settings_btn = self._with_icon(QPushButton("⚙"), "gear", 17)
         self.settings_btn.setObjectName("flat")
         self.settings_btn.setToolTip(tr("Paramètres") + "  (Ctrl+,)")
         self.settings_btn.clicked.connect(lambda: self.show_settings())
         foot.addWidget(self.settings_btn)
-        self.help_btn = QPushButton("?")
+        self.help_btn = self._with_icon(QPushButton("?"), "help", 17)
         self.help_btn.setObjectName("flat")
         self.help_btn.setToolTip(tr("Aide") + "  (F1)")
         self.help_btn.clicked.connect(lambda: self.show_help())
@@ -368,14 +376,15 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.list.setFrameShape(QFrame.NoFrame)
         self.list.setVerticalScrollMode(QListView.ScrollPerPixel)
         self.list.setItemDelegate(self.delegate)
-        self.list.setUniformItemSizes(True)
+        self.list.setUniformItemSizes(False)                       # la première ligne d'une période est plus haute (son titre) : sinon elle est écrasée
         self.list.setSelectionMode(QListView.ExtendedSelection)
         self.list.highlight_only = bool(self.config.get("arrows_highlight", True))
         self.list.selectionModel().currentChanged.connect(self._row_changed)
         self.list.selectionModel().selectionChanged.connect(lambda *_: self._selection_changed())
         self.search = QLineEdit()
         self.search.setObjectName("search")
-        self.search.setPlaceholderText("🔍  " + tr("Rechercher  (« ? … » : recherche IA)"))
+        self.search.addAction(UI.icon("search", self.t["dim"], size=16), QLineEdit.LeadingPosition)
+        self.search.setPlaceholderText(tr("Rechercher  (« ? … » : recherche IA)"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _t: self.reload())
         self.search.returnPressed.connect(lambda: self.ai_search(self.search.text()) if AW.is_ai_query(self.search.text()) else None)
@@ -389,26 +398,28 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         listcol = QFrame()
         listcol.setObjectName("listcol")
         ll = QVBoxLayout(listcol)
-        ll.setContentsMargins(0, 18, 0, 0)
+        ll.setContentsMargins(0, 12, 0, 0)
         ll.setSpacing(6)
-        top = QHBoxLayout()
-        top.setContentsMargins(20, 0, 20, 0)
+        self.hero = Hero(lambda: self.t)
+        self.hero.hide()
+        ll.addWidget(self.hero)
+        self.title_row = QWidget()
+        top = QHBoxLayout(self.title_row)
+        top.setContentsMargins(22, 4, 22, 0)
         top.addWidget(self.title)
         top.addStretch(1)
         top.addWidget(self.count_lbl)
-        self.sort_btn = QPushButton()
+        self.sort_btn = self._with_icon(QPushButton("⇅"), "sort", 16)
         self.sort_btn.setObjectName("flat")
         self.sort_btn.setCursor(Qt.PointingHandCursor)
         self.sort_btn.clicked.connect(self._sort_menu)
-        top.addWidget(self.sort_btn)
-        self.sel_btn = QPushButton("☑")
+        self.sel_btn = self._with_icon(QPushButton("☑"), "checklist", 18)
         self.sel_btn.setObjectName("flat")
         self.sel_btn.setCheckable(True)
         self.sel_btn.setCursor(Qt.PointingHandCursor)
         self.sel_btn.setToolTip(tr("Mode sélection multiple") + "  (X)")
         self.sel_btn.toggled.connect(self.set_select_mode)
-        top.addWidget(self.sel_btn)
-        ll.addLayout(top)
+        ll.addWidget(self.title_row)
         self.bulk_lbl = QLabel()
         self.bulk_lbl.setObjectName("chip")
         self.bulk_lbl.setStyleSheet("padding: 5px 12px; border-radius: 12px; font-weight: 600;")
@@ -435,7 +446,10 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.demo_banner.setVisible(not self.config["accounts"])
         sb = QHBoxLayout()
         sb.setContentsMargins(16, 4, 16, 2)
+        sb.setSpacing(4)
         sb.addWidget(self.search)
+        sb.addWidget(self.sort_btn)
+        sb.addWidget(self.sel_btn)
         self.refresh_btn = QPushButton("⟳")                       # relevé manuel du courrier (le serveur prévient déjà seul des nouveaux messages)
         self.refresh_btn.setObjectName("flat")
         self.refresh_btn.setIcon(UI.icon("refresh", self.t["dim"], self.t["accent"], 20))
@@ -447,7 +461,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.refresh_btn.clicked.connect(lambda: self.sync())
         sb.addWidget(self.refresh_btn)
         ll.addLayout(sb)
-        self.srv_btn = QPushButton("🔎  " + tr("Chercher aussi sur le serveur"))
+        self.srv_btn = QPushButton(tr("Chercher aussi sur le serveur"))
         self.srv_btn.setObjectName("chip")
         self.srv_btn.setCursor(Qt.PointingHandCursor)
         self.srv_btn.clicked.connect(self.search_server_now)
@@ -530,7 +544,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         headrow = QHBoxLayout()
         headrow.setContentsMargins(24, 16, 18, 12)
         headrow.setSpacing(14)
-        self.reader_back = QPushButton("←")
+        self.reader_back = self._with_icon(QPushButton("←"), "back", 18)
         self.reader_back.setObjectName("flat")
         self.reader_back.setCursor(Qt.PointingHandCursor)
         self.reader_back.setToolTip(tr("Retour à la liste / annuler") + "  (Échap)")
@@ -539,7 +553,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         headrow.addWidget(self.avatar, 0, Qt.AlignTop)
         headrow.addWidget(self.head, 1)
         headrow.addLayout(rb)
-        self.info_btn = QPushButton("ⓘ")                       # affiche / masque la colonne d'informations
+        self.info_btn = self._with_icon(QPushButton("ⓘ"), "info", 18)                       # affiche / masque la colonne d'informations
         self.info_btn.setObjectName("flat")
         self.info_btn.setCheckable(True)
         self.info_btn.setChecked(bool(self.config.get("info_column", True)))
@@ -672,6 +686,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         ov.addWidget(self.update_banner)
         ov.addWidget(root, 1)
         self.setCentralWidget(outer)
+        outer.setObjectName("root")
         self.update_views = []
         self.updates = UpdateState(self.config)
         self._render_updates()
@@ -772,6 +787,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         b = QPushButton(("%s  %s" % (glyph, text)) if label else glyph)
         b.setObjectName("flat")
         b.setCursor(Qt.PointingHandCursor)
+        if glyph in GLYPHS:
+            self._with_icon(b, GLYPHS[glyph], 18, keep=("  " + text) if label else "")
         b._tip_text = text
         self.__dict__.setdefault("_tool_buttons", []).append(b)
         b.setToolTip(self._tip(text, a))
@@ -781,11 +798,27 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         b.action = a
         return b
 
+    def _with_icon(self, button, name, size=18, color="dim", keep=None):
+        """Remplace le symbole d'un bouton par une icône vectorielle aux couleurs du thème (sans QtSvg, le symbole reste). keep : texte à garder."""
+        ic = UI.icon(name, self.t[color], self.t["accent"] if color == "dim" else self.t[color], size)
+        if not ic.isNull():
+            button.setIcon(ic)
+            button.setIconSize(UI.icon_size(size))
+            if keep is not None or len(button.text()) <= 1:
+                button.setText(keep or "")
+            self._iconed.append((button, name, size, color))
+        return button
+
     def apply_theme(self):
         """Applique le style (Aurora, Papier ou Terminal ; clair ou sombre ; accent) à toute l'application Qt."""
         self.t = T.resolve(self.config, QApplication.palette().window().color().lightness() < 128)
         if hasattr(self, "refresh_btn"):
             self.refresh_btn.setIcon(UI.icon("refresh", self.t["dim"], self.t["accent"], 20))
+        for b, name, size, color in getattr(self, "_iconed", ()):
+            b.setIcon(UI.icon(name, self.t[color], self.t["accent"] if color == "dim" else self.t[color], size))
+        if self.search.actions():
+            self.search.actions()[0].setIcon(UI.icon("search", self.t["dim"], size=16))
+        self.group_rows.retint()
         app = QApplication.instance()
         if app is not None:
             app.setStyleSheet(T.build_qss(self.t))
@@ -827,7 +860,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         levels = {m.id: PR.effective(mine.get(m.id), getattr(m, "importance", 0)) for m in msgs}
         if by_priority:
             msgs.sort(key=lambda m: (-PR.sort_score(levels[m.id], int(((meta or {}).get(m.id) or {}).get("priority") or 0)), -(m.date or 0)))   # votre priorité, l'IA départage, puis les plus récents
-        self.sort_btn.setText("⇅  " + (tr("Par priorité") if by_priority else tr("Par date")))
+        self.sort_btn.setText((tr("Par priorité") if by_priority else tr("Par date")))
         reads = RC.read_ids(self.cache, [m.id for m in msgs if m.folder == "sent"]) if msgs else {}
         lead = bool(self._group_info and self.category is None and getattr(self._group_info[1], "digest", None))
         self._reloading = True                                               # la remise à zéro du modèle vide la sélection : ce n'est pas un « message fermé »
@@ -842,6 +875,8 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         self.update_category_bar()
         self.title.setText((G_label(self.category) if self.category and self.view_key == "inbox" and self.category != "all" else self._view_title()) + self._scope_suffix())
         self.count_lbl.setText("%d" % len(msgs) if msgs else "")
+        self.delegate.quick = () if self.view_key in ("trash", "spam", "drafts") else QUICK
+        self._refresh_hero(bool(q.strip()))
         self.empty.setVisible(not msgs)
         self.list.setVisible(bool(msgs))
         if keep:
@@ -924,6 +959,15 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
             self.folders.addItem(it)
         self.select_view(keep_key or getattr(self, "view_key", "inbox"), quiet=True)
         self.folders.blockSignals(False)
+
+    def _refresh_hero(self, searching=False):
+        """Bandeau d'accueil : boîte de réception affichée en grand seulement ; ailleurs, le simple titre de la vue."""
+        show = (self.view_key == "inbox" and not searching and self.category is None and self.config.get("layout") == "list" and self.config.get("hero") is not False)
+        if show:
+            day = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            self.hero.set_state(self._view_title() + self._scope_suffix(), self.cache.counts(self.account)["inbox"], self.cache.received_since(day, self.account))
+        self.hero.setVisible(show)
+        self.title_row.setVisible(not show)
 
     def select_view(self, key, quiet=False):
         rows = [i for i in range(self.folders.count()) if self.folders.item(i).data(KeyRole) == key]

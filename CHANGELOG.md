@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.58.0
+- Nouvelle apparence : bandeau d'accueil dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui (Paramètres → Apparence pour le masquer).
+- Vraies icônes de couleur dans la barre latérale et les barres d'outils ; liste plus calme, où les messages non lus ressortent.
+- Au survol d'un message : archiver, supprimer ou épingler en un clic, sans l'ouvrir.
+- Épinglés, notifications et newsletters présentés en tuiles.
+- Corrigé : première ligne d'une période écrasée (« Hier », « La semaine dernière »), colonne Informations illisible, boutons carrés au lieu d'arrondis, textes trop pâles en mode clair.
+
 ## 1.57.1
 - Gmail : un message rangé sous plusieurs étiquettes se supprime en une seule fois (il fallait recommencer pour chaque étiquette) ; lu et favori s'appliquent aussi à tous ses exemplaires.
 

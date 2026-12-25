@@ -449,6 +449,10 @@ class SettingsDialog(QDialog):
         form.addRow(tr("Mode"), mode)
         form.addRow(tr("Densité de la liste"), dens)
         form.addRow(tr("Couleur d'accent"), accent)
+        hero = QCheckBox(tr("Bandeau d'accueil au-dessus de la boîte de réception (il suit l'heure de la journée)"))
+        hero.setChecked(self.cfg.get("hero") is not False)
+        hero.toggled.connect(lambda v: self._set("hero", bool(v)))
+        form.addRow("", hero)
         form = page.card(tr("Accusés de lecture")).form()
         req = QCheckBox(tr("Demander un accusé de lecture à chaque message envoyé (modifiable message par message)"))
         req.setChecked(bool(self.cfg.get("receipt_request", False)))
@@ -804,7 +808,7 @@ class SettingsDialog(QDialog):
         if key == "style" and value in STYLES:
             self.cfg["accent"] = STYLES[value]["accent"]          # chaque style arrive avec sa couleur d'accent (modifiable ensuite)
         self.cfg.save()
-        if key in ("threads", "swipe", "swipe_invert"):
+        if key in ("threads", "swipe", "swipe_invert", "hero"):
             self.main.reload()
         if key == "arrows_highlight":
             self.main.list.highlight_only = bool(value)

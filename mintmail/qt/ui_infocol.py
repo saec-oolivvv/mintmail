@@ -28,8 +28,14 @@ class InfoColumn(QScrollArea):
         self.facts.setTextFormat(Qt.RichText)
         self.facts.setWordWrap(True)
         self.facts.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.lay.addWidget(self.title)
-        self.lay.addWidget(self.facts)
+        self.card = QFrame()                                  # carte d'informations, au ton du thème
+        self.card.setObjectName("factscard")
+        cl = QVBoxLayout(self.card)
+        cl.setContentsMargins(16, 12, 16, 14)
+        cl.setSpacing(6)
+        cl.addWidget(self.title)
+        cl.addWidget(self.facts)
+        self.lay.addWidget(self.card)
         self.lay.addStretch(1)
         self.setWidget(body)
 
@@ -39,8 +45,9 @@ class InfoColumn(QScrollArea):
 
     def set_facts(self, rows, dim="#888"):
         esc = lambda x: str(x).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        self.facts.setText("".join("<div style='margin:2px 0'><span style='color:%s'>%s</span><br><b>%s</b></div>" % (dim, esc(k), esc(v)) for k, v in rows))
+        self.facts.setText("".join("<div style='margin:5px 0'><span style='color:%s;font-size:12px'>%s</span><br>%s</div>" % (dim, esc(k), esc(v)) for k, v in rows))
         self.title.setVisible(bool(rows))
+        self.card.setVisible(bool(rows))
 
 
 class BodySplit(QSplitter):

@@ -1,4 +1,4 @@
-# Aide de MintMail 1.56.7
+# Aide de MintMail 1.57.0
 _Généré par `make docs` depuis l'aide intégrée (touche F1 dans l'application)._
 
 ## Premiers pas
@@ -500,6 +500,10 @@ Paramètres → Application → Maintenance :
 
 ## Apparence et réglages
 
+### Bandeau d'accueil et boutons rapides
+
+En grand, la boîte de réception s'ouvre sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent.
+
 ### Styles et thème
 
 Paramètres → Apparence : quatre styles — Aurora (sombre lumineux, défaut), Papier (clair chaleureux), Terminal (vert sur noir), Ardoise (sobre, façon Spark : lignes à plat, sélection pleine) — chacun en clair ou sombre (ou selon le système), couleur d'accent, densité de la liste (compacte, confortable, aérée), zoom du texte des messages. ☰ → « Basculer clair / sombre » pour changer en un clic.
@@ -644,7 +648,7 @@ Mise à jour : sudo apt install ./mintmail_X.Y.Z_all.deb (vos réglages et votre
 
 ## À propos et crédits
 
-### MintMail 1.56.7
+### MintMail 1.57.0
 
 Le client mail pour Linux Mint dont l'IA est l'ADN : il lit, trie, résume, classe, rédige et agit avec vous — toujours avec votre accord.  
 Application Qt (PySide6) / Python, sans service cloud imposé : vos mails, vos clés et vos réglages restent chez vous.

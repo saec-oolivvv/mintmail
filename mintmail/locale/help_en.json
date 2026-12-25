@@ -389,6 +389,10 @@
    "title": "Appearance and settings",
    "items": [
     [
+     "Welcome banner and quick buttons",
+     "In full width, the inbox opens on a banner whose sky follows the time of day, with your unread messages and those received today. Settings → Appearance to hide it. When you point at a message, three buttons appear on the right: archive, delete, pin. One click is enough, without opening the message. Unread messages stand on a stronger background, read ones fade back."
+    ],
+    [
      "Styles and theme",
      "Settings → Appearance: four styles — Aurora (bright dark, default), Paper (warm light), Terminal (green on black), Slate (understated, Spark-like: flat rows, solid selection) — each in light or dark (or following the system), accent color, list density (compact, comfortable, airy), message text zoom. ☰ → “Switch light / dark” to change in one click."
     ],

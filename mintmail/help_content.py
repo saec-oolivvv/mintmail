@@ -423,6 +423,8 @@ SECTIONS: List[Dict] = [
          "Paramètres → Application → Maintenance :\n• Créer une sauvegarde : un seul fichier .zip avec réglages et cache (mots de passe exclus, ils restent dans le trousseau), lisible par vous seul.\n• Restaurer : l'état actuel est d'abord sauvegardé (before-restore-…), donc la restauration est annulable. Relancez ensuite MintMail.\n• Contrôler maintenant / rapport de diagnostic : vérifie la base et les réglages, enregistre un rapport sans mot de passe à joindre à une demande d'aide.\n• Mode sans échec : après 3 démarrages ratés de suite (ou « mintmail --safe-mode »), MintMail démarre sans synchronisation entre machines, alertes, sons ni absence automatique, sans toucher à vos réglages, et met de côté (jamais supprime) une base ou un fichier de réglages illisible. Lignes de commande : --backup, --restore."),
     ]},
     {"id": "look", "title": "Apparence et réglages", "items": [
+        ("Bandeau d'accueil et boutons rapides",
+         "En grand, la boîte de réception s'ouvre sur un bandeau dont le ciel suit l'heure, avec vos messages non lus et reçus aujourd'hui. Paramètres → Apparence pour le masquer. Au survol d'un message, trois boutons apparaissent à droite : archiver, supprimer, épingler. Un seul clic suffit, sans ouvrir le message. Les messages non lus sont posés sur un fond plus marqué, les messages lus s'effacent."),
         ("Styles et thème",
          "Paramètres → Apparence : quatre styles — Aurora (sombre lumineux, défaut), Papier (clair chaleureux), Terminal (vert sur noir), Ardoise (sobre, façon Spark : lignes à plat, sélection pleine) — chacun en clair ou "
          "sombre (ou selon le système), couleur d'accent, densité de la liste (compacte, confortable, aérée), zoom du texte des messages. "

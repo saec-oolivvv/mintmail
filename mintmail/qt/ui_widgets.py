@@ -1,17 +1,23 @@
 """Éléments visuels Qt : pastille d'initiales, lignes de la liste des messages, lignes de la barre latérale (peints à la main, aux couleurs du thème)."""
+import re
+
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QApplication, QListView, QListWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QWidget
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QApplication, QListView, QListWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolTip, QWidget
 
 from ..util import color_index, initials
 from ..i18n import tr
-from .. import priority as PR
 from . import gestures as GS
+from . import ui_icons as UI
 
 InfoRole = Qt.UserRole + 2
 WIDE_MIN = 820                                   # liste plus large que ceci (disposition « liste seule ») : messages sur une ligne, comme Spark
 KeyRole, LabelRole, CountRole, KindRole = Qt.UserRole, Qt.UserRole + 1, Qt.UserRole + 2, Qt.UserRole + 3
 DepthRole, ToggleRole, FoldedRole, AccountRole, NameRole = (KindRole + n for n in (1, 2, 3, 4, 5))
+NAV_ICONS = {"inbox": "inbox", "unread": "mail", "starred": "star", "pinned": "pin", "snoozed": "clock", "drafts": "sign", "sent": "send", "archive": "archive",
+             "spam": "spam", "trash": "trash"}
+QUICK = ("archive", "trash", "pin")              # boutons au survol d'une ligne
+QUICK_TINTS = {"archive": "#22c55e", "trash": "#ef4444", "pin": "#f97316"}
 CHEVRON_X = 8                                   # le chevron des dossiers occupe [CHEVRON_X, CHEVRON_X + 22] à droite de la marge de la ligne
 
 
@@ -40,6 +46,14 @@ def _c(hex_, alpha=None):
     return c
 
 
+def draw_icon(p, name, color, x, y, size=18):
+    """Icône vectorielle posée à (x, y) ; sans QtSvg, rien n'est dessiné."""
+    pm = UI.pixmap(name, color, size)
+    if pm is not None:
+        p.drawPixmap(QRectF(x, y, size, size), pm, QRectF(pm.rect()))
+    return pm is not None
+
+
 def draw_avatar(p: QPainter, rect: QRect, name: str, key: str, t: dict, ring: bool = False):
     """Disque coloré (couleur stable par expéditeur) avec les initiales ; ring=True : cerclé d'un anneau, comme les avatars de Spark."""
     p.save()
@@ -51,7 +65,10 @@ def draw_avatar(p: QPainter, rect: QRect, name: str, key: str, t: dict, ring: bo
         p.drawEllipse(QRectF(rect).adjusted(1, 1, -1, -1))
         rect = rect.adjusted(4, 4, -4, -4)
     p.setPen(Qt.NoPen)
-    p.setBrush(color)
+    g = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    g.setColorAt(0, color.lighter(116))
+    g.setColorAt(1, color.darker(114))
+    p.setBrush(g)
     p.drawEllipse(rect)
     f = QFont(p.font())
     f.setBold(True)
@@ -116,7 +133,19 @@ class MessageList(QListView):
             self._d.wide = wide
             self.doItemsLayout()
 
+    def _quick_at(self, e):
+        """(ligne, action) du bouton de survol sous la souris, sinon None."""
+        pos = e.position().toPoint()
+        idx = self.indexAt(pos)
+        act = self._d.quick_at(self.visualRect(idx), pos, idx) if idx.isValid() and hasattr(self._d, "quick_at") else None
+        return (idx.row(), act) if act else None
+
     def mousePressEvent(self, e):
+        self._quick = self._quick_at(e) if e.button() == Qt.LeftButton and not e.modifiers() else None
+        if self._quick:                                              # bouton rapide : ni sélection ni ouverture ; un glissé commencé dessus reste un glissé
+            self._press = (e.position().toPoint(), self._quick[0])
+            e.accept()
+            return
         idx = self.indexAt(e.position().toPoint())
         self._press = (e.position().toPoint(), idx.row()) if idx.isValid() and e.button() == Qt.LeftButton else None
         self.mouse_down = True
@@ -126,12 +155,20 @@ class MessageList(QListView):
         if self._press and (e.buttons() & Qt.LeftButton):
             d = e.position().toPoint() - self._press[0]
             if self._row >= 0 or (abs(d.x()) > 12 and abs(d.x()) > 2 * abs(d.y())):
+                self._quick = None
                 self._set(self._press[1], float(d.x()))
                 e.accept()
                 return
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):
+        quick, self._quick = getattr(self, "_quick", None), None
+        if quick:
+            self._press = None
+            if self._quick_at(e) == quick:
+                self.swiped.emit(*quick)
+            e.accept()
+            return
         if self._row >= 0 and not self._wheel:
             self.mouse_down = False
             self._finish()                                           # glissé : l'action est décidée au relâchement, le message n'est jamais ouvert
@@ -219,11 +256,82 @@ class MessageDelegate(QStyledItemDelegate):
         self.select_mode = False
         self.wide = False                            # liste large : une ligne par message (expéditeur · objet — extrait · date)
         self.swipe = None                            # (ligne, décalage, action) pendant un geste
+        self.quick = QUICK                           # boutons au survol (aucun dans la Corbeille, le Spam et les Brouillons)
+
+    def _quick_boxes(self, rect):
+        """[(action, cadre)] des boutons de survol d'une ligne (cadre de la ligne sans son titre de période)."""
+        n, right, cy = len(self.quick), rect.right() - 20, rect.center().y()
+        return [(a, QRect(right - (n - i) * 36 + 4, cy - 15, 32, 30)) for i, a in enumerate(self.quick)]
+
+    def quick_at(self, rect, pos, index):
+        if self.select_mode or self.swipe or not self.quick:
+            return None
+        rect = rect.adjusted(0, self.HEAD if self._head(index) else 0, 0, 0)
+        return next((a for a, box in self._quick_boxes(rect) if box.contains(pos)), None)
+
+    def helpEvent(self, ev, view, option, index):
+        act = self.quick_at(view.visualRect(index), ev.pos(), index) if index.isValid() else None
+        if act:
+            QToolTip.showText(ev.globalPos(), GS.SWIPE_ACTIONS[act][0], view)
+            return True
+        return super().helpEvent(ev, view, option, index)
+
+    def _paint_quick(self, p, rect):
+        """Boutons rapides, sur un fond qui efface doucement le texte derrière eux."""
+        t, boxes = self.t, self._quick_boxes(rect)
+        left = boxes[0][1].left() - 34
+        p.save()
+        clip = QPainterPath()
+        rad = min(t["r"], 16) if t["r"] > 8 else t["rs"]
+        clip.addRoundedRect(QRectF(rect).adjusted(14, 2, -14, -2), rad, rad)
+        p.setClipPath(clip)
+        g = QLinearGradient(left, 0, left + 34, 0)
+        g.setColorAt(0, _c(t["hover"], 0))
+        g.setColorAt(1, _c(t["hover"]))
+        p.fillRect(QRectF(left, rect.top(), rect.right() - left, rect.height()), g)
+        p.restore()
+        for act, box in boxes:
+            color = QUICK_TINTS[act]
+            p.setPen(Qt.NoPen)
+            p.setBrush(_c(color, 38))
+            p.drawRoundedRect(QRectF(box), 9, 9)
+            draw_icon(p, act, color, box.center().x() - 8, box.center().y() - 8, 17)
+
+    def _pill(self, p, right, cy, text, color):
+        """Petite étiquette de couleur alignée à droite ; retourne sa largeur."""
+        f = QFont(p.font())
+        f.setPixelSize(11)
+        f.setBold(True)
+        p.setFont(f)
+        w = p.fontMetrics().horizontalAdvance(text) + 16
+        box = QRectF(right - w, cy - 10, w, 20)
+        p.setPen(Qt.NoPen)
+        p.setBrush(_c(color, 44))
+        p.drawRoundedRect(box, 10, 10)
+        p.setPen(_c(color))
+        p.drawText(box, Qt.AlignCenter, text)
+        return w
+
+    def _paint_marks(self, p, right, cy, info):
+        """Marques d'un message, de droite à gauche : pièce jointe, favori, épingle, lu par le destinataire, nombre, priorité. Retourne la largeur prise."""
+        t, x = self.t, right
+        word = lambda s: re.sub(r"^\W+", "", s).strip()
+        for on, name, color in ((info["attachments"], "attach", t["dim"]), (info["starred"], "star", "#f5b301"), (info["pinned"], "pin", "#f97316"),
+                                (info.get("read_by"), "eye", "#22c55e"), (info.get("imp") == 1, "flag", "#ef4444")):
+            if on and draw_icon(p, name, color, x - 15, cy - 7.5, 15):
+                x -= 22
+        if info.get("count"):
+            x -= self._pill(p, x, cy, str(info["count"]), t["dim"]) + 7
+        if info.get("spam"):
+            x -= self._pill(p, x, cy, word(tr("⚠ Suspect")), "#ef4444") + 7
+        elif info.get("prio") == 3:
+            x -= self._pill(p, x, cy, word(tr("⚡ Important")), "#f59e0b") + 7
+        return right - x
 
     def row_h(self):
-        return max(48, self.h - 24) if self.wide else self.h
+        return max(46, self.h - 30) if self.wide else self.h
 
-    HEAD = 30                                        # hauteur du titre de période (Aujourd'hui, Hier, mois…) au-dessus de la 1re ligne d'une période
+    HEAD = 36                                        # hauteur du titre de période (Aujourd'hui, Hier, mois…) au-dessus de la 1re ligne d'une période
 
     def _head(self, index):
         info = index.data(InfoRole)
@@ -239,16 +347,21 @@ class MessageDelegate(QStyledItemDelegate):
         p.save()
         f = QFont(option.font)
         f.setBold(True)
-        f.setPixelSize(12)
+        f.setPixelSize(11)
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 0.8)
         p.setFont(f)
         p.setPen(_c(self.t["dim"]))
-        p.drawText(QRect(option.rect.left() + 20, option.rect.top() + 6, option.rect.width() - 30, self.HEAD - 8), Qt.AlignLeft | Qt.AlignVCenter, head)
+        box = QRect(option.rect.left() + 22, option.rect.top() + 10, option.rect.width() - 44, self.HEAD - 14)
+        p.drawText(box, Qt.AlignLeft | Qt.AlignVCenter, head.upper())
+        x = box.left() + p.fontMetrics().horizontalAdvance(head.upper()) + 14
+        p.setPen(QPen(_c(self.t["line"]), 1))
+        p.drawLine(x, box.center().y(), box.right(), box.center().y())
         p.restore()
         opt = QStyleOptionViewItem(option)
         opt.rect = option.rect.adjusted(0, self.HEAD, 0, 0)
         self._paint_row(p, opt, index)
 
-    def _background(self, p, option, selected, hover):
+    def _background(self, p, option, selected, hover, unread=False):
         """Fond d'une ligne : bulle arrondie avec filet (Aurora, Papier, Terminal) ou ligne à plat, sélection pleine (Ardoise)."""
         t = self.t
         rad = min(t["r"], 16) if t["r"] > 8 else t["rs"]
@@ -259,19 +372,16 @@ class MessageDelegate(QStyledItemDelegate):
                 path.addRoundedRect(card, rad, rad)
                 p.fillPath(path, _c(t["accent"], 70) if selected else _c(t["hover"]))
             return card
-        card = QRectF(option.rect).adjusted(10, 3, -10, -3)
+        card = QRectF(option.rect).adjusted(14, 2, -14, -2)
         path = QPainterPath()
-        path.addRoundedRect(card, rad, rad)                                    # chaque message est une bulle : fond, filet, accent à la sélection
-        p.fillPath(path, _c(t["hover"]) if hover and not selected else _c(t["card"]))
+        path.addRoundedRect(card, rad, rad)                                    # non lu : posé sur un fond ; lu : à plat, il s'efface ; survol et sélection par-dessus
+        if hover or unread:
+            p.fillPath(path, _c(t["hover"]) if hover and not selected else _c(t["card"]))
         if selected:
-            p.fillPath(path, _c(t["accent"], 46))
-        p.setPen(QPen(_c(t["accent"], 150) if selected else _c(t["line"]), 1))
-        p.setBrush(Qt.NoBrush)
-        p.drawPath(path)
-        if selected:
+            p.fillPath(path, _c(t["accent"], 56))
             p.setPen(Qt.NoPen)
             p.setBrush(_c(t["accent"]))
-            p.drawRoundedRect(QRectF(card.left(), card.top() + 14, 3, card.height() - 28), 1.5, 1.5)
+            p.drawRoundedRect(QRectF(card.left() + 1, card.top() + card.height() / 4, 3, card.height() / 2), 1.5, 1.5)
         return card
 
     def _paint_row(self, p, option, index):
@@ -285,8 +395,8 @@ class MessageDelegate(QStyledItemDelegate):
             p.translate(max(-option.rect.width(), min(option.rect.width(), sw[1])) * 0.9, 0)
         p.setRenderHint(QPainter.Antialiasing, True)
         selected, hover = bool(option.state & QStyle.State_Selected), bool(option.state & QStyle.State_MouseOver)
-        self._background(p, option, selected, hover)
-        r = option.rect.adjusted(20, 0, -20, 0)
+        self._background(p, option, selected, hover, info["unread"])
+        r = option.rect.adjusted(32, 0, -26, 0)
         if self.select_mode:                                                   # case ronde à cocher, l'avatar se décale
             cy = option.rect.center().y()
             p.setPen(QPen(_c(t["accent"]) if selected else _c(t["dim"]), 1.6))
@@ -311,20 +421,14 @@ class MessageDelegate(QStyledItemDelegate):
         # ligne 1 : expéditeur … heure
         p.setFont(small)
         tw = p.fontMetrics().horizontalAdvance(info["time"]) + 4
-        p.setPen(_c(t["accent"]) if unread else _c(t["dim"]))
+        p.setPen(_c(t["ink"]) if unread else _c(t["dim"]))
         p.drawText(QRect(x + w - tw, top, tw, 18), Qt.AlignRight | Qt.AlignVCenter, info["time"])
         p.setFont(bold if unread else plain)
         p.setPen(_c(t["text"]))
         p.drawText(QRect(x, top, w - tw - 6, 18), Qt.AlignLeft | Qt.AlignVCenter,
                    p.fontMetrics().elidedText(info["sender"], Qt.ElideRight, w - tw - 6))
         # ligne 2 : objet + marques
-        badge = PR.mark(info.get("imp", 0)) + ((tr("⚠ Suspect") + "  ") if info.get("spam") else (tr("⚡ Important") + "  ") if info.get("prio") == 3 else "")
-        marks = badge + ("%d✉  " % info["count"] if info.get("count") else "") + ("👁 " if info.get("read_by") else "") + ("📌 " if info["pinned"] else "") + ("★ " if info["starred"] else "") + ("📎" if info["attachments"] else "")
-        p.setFont(small)
-        mw = p.fontMetrics().horizontalAdvance(marks) + 4 if marks else 0
-        if marks:
-            p.setPen(_c("#dc2626") if info.get("spam") else _c(t["accent"]) if info.get("prio") == 3 else _c("#f5b301") if info["starred"] else _c(t["dim"]))
-            p.drawText(QRect(x + w - mw, top + 20, mw, 18), Qt.AlignRight | Qt.AlignVCenter, marks)
+        mw = self._paint_marks(p, x + w, top + 29, info)
         sf = QFont(bold if unread else plain)
         sf.setBold(unread)
         p.setFont(sf)
@@ -334,20 +438,19 @@ class MessageDelegate(QStyledItemDelegate):
         # ligne 3 : extrait
         p.setFont(small)
         ai = info.get("ai")
-        p.setPen(_c(t["accent"]) if ai else _c(t["dim"]))                                  # résumé de l'IA en couleur d'accent
-        line = ("✨ " + ai) if ai else info["snippet"]
-        p.drawText(QRect(x, top + 40, w, 18), Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(line, Qt.ElideRight, w))
+        p.setPen(_c(t["ink"]) if ai else _c(t["dim"]))                                  # résumé de l'IA en couleur d'accent
+        line, dx = ai or info["snippet"], 0
+        if ai and draw_icon(p, "sparkles", t["accent"], x, top + 42, 14):
+            dx = 20
+        p.drawText(QRect(x + dx, top + 40, w - dx, 18), Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(line, Qt.ElideRight, w - dx))
         if unread:
             p.setPen(Qt.NoPen)
             p.setBrush(_c(t["accent"]))
-            p.drawEllipse(QRectF(option.rect.left() + 8 + 3, option.rect.top() + self.h / 2 - 3.5, 7, 7))
+            p.drawEllipse(QRectF(option.rect.left() + 20, option.rect.top() + self.h / 2 - 3.5, 7, 7))
+        if hover and self.quick and not self.select_mode and not sw:
+            self._paint_quick(p, option.rect)
         p.restore()
 
-
-    def _marks(self, info):
-        badge = PR.mark(info.get("imp", 0)) + ((tr("⚠ Suspect") + "  ") if info.get("spam") else (tr("⚡ Important") + "  ") if info.get("prio") == 3 else "")
-        return badge + ("%d✉  " % info["count"] if info.get("count") else "") + ("👁 " if info.get("read_by") else "") + ("📌 " if info["pinned"] else "") \
-            + ("★ " if info["starred"] else "") + ("📎" if info["attachments"] else "")
 
     def _paint_wide(self, p, option, index, info):
         """Liste large (comme Spark) : une ligne — avatar, expéditeur, objet suivi de l'extrait, marques, date."""
@@ -359,7 +462,7 @@ class MessageDelegate(QStyledItemDelegate):
             p.translate(max(-option.rect.width(), min(option.rect.width(), sw[1])) * 0.9, 0)
         p.setRenderHint(QPainter.Antialiasing, True)
         selected, hover = bool(option.state & QStyle.State_Selected), bool(option.state & QStyle.State_MouseOver)
-        self._background(p, option, selected, hover)
+        self._background(p, option, selected, hover, info["unread"])
         rect = option.rect
         h = rect.height()
         cy = rect.top() + h // 2
@@ -367,8 +470,8 @@ class MessageDelegate(QStyledItemDelegate):
         if unread:
             p.setPen(Qt.NoPen)
             p.setBrush(_c(t["accent"]))
-            p.drawEllipse(QRectF(rect.left() + 11, cy - 3.5, 7, 7))
-        x = rect.left() + 26
+            p.drawEllipse(QRectF(rect.left() + 22, cy - 3.5, 7, 7))
+        x = rect.left() + 38
         if self.select_mode:
             p.setPen(QPen(_c(t["accent"]) if selected else _c(t["dim"]), 1.6))
             p.setBrush(_c(t["accent"]) if selected else Qt.NoBrush)
@@ -381,21 +484,13 @@ class MessageDelegate(QStyledItemDelegate):
         bold.setBold(True)
         plain.setPixelSize(14)
         small.setPixelSize(12)
-        small.setBold(True)
+        small.setBold(unread)
         p.setFont(small)
         tw = p.fontMetrics().horizontalAdvance(info["time"]) + 6
-        p.setPen(_c(t["accent"]) if unread else _c(t["dim"]))
-        p.drawText(QRect(rect.right() - 24 - tw, rect.top(), tw, h), Qt.AlignRight | Qt.AlignVCenter, info["time"])
-        end = rect.right() - 24 - tw - 12
-        marks = self._marks(info)
-        if marks:
-            sm = QFont(option.font)
-            sm.setPixelSize(12)
-            p.setFont(sm)
-            mw = p.fontMetrics().horizontalAdvance(marks) + 4
-            p.setPen(_c("#dc2626") if info.get("spam") else _c("#f5b301") if info["starred"] else _c(t["dim"]))
-            p.drawText(QRect(end - mw, rect.top(), mw, h), Qt.AlignRight | Qt.AlignVCenter, marks)
-            end -= mw + 8
+        p.setPen(_c(t["ink"]) if unread else _c(t["dim"]))
+        p.drawText(QRect(rect.right() - 30 - tw, rect.top(), tw, h), Qt.AlignRight | Qt.AlignVCenter, info["time"])
+        end = rect.right() - 30 - tw - 12
+        end -= self._paint_marks(p, end, cy, info) + 4
         p.setFont(bold if unread else plain)
         p.setPen(_c(t["text"]))
         sw_ = min(230, max(120, (end - x) // 4))
@@ -411,11 +506,15 @@ class MessageDelegate(QStyledItemDelegate):
             p.drawText(QRect(x, rect.top(), sw2 + 2, h), Qt.AlignLeft | Qt.AlignVCenter, subj_t)
             rest = end - x - sw2 - 14
             ai = info.get("ai")
-            line = ("✨ " + ai) if ai else info["snippet"]
+            line = ai or info["snippet"]
+            if ai and rest > 60 and draw_icon(p, "sparkles", t["accent"], x + sw2 + 14, cy - 7, 14):
+                sw2, rest = sw2 + 20, rest - 20
             if rest > 40 and line:
                 p.setFont(plain)
-                p.setPen(_c(t["accent"]) if ai else _c(t["dim"]))
+                p.setPen(_c(t["ink"]) if ai else _c(t["dim"]))
                 p.drawText(QRect(x + sw2 + 14, rect.top(), rest, h), Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(line, Qt.ElideRight, rest))
+        if hover and self.quick and not self.select_mode and not sw:
+            self._paint_quick(p, rect)
         p.restore()
 
     def _paint_swipe(self, p, rect, dx, act):
@@ -442,7 +541,7 @@ class NavDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index):
         if self.rail and index.data(KindRole) == "caption":
             return QSize(option.rect.width(), 8)
-        return QSize(option.rect.width(), 34 if index.data(KindRole) != "caption" else 34)
+        return QSize(option.rect.width(), {"caption": 36, "acctview": 32, "folder": 34}.get(index.data(KindRole), 38))
 
     def paint(self, p, option, index):
         t, kind = self.t, index.data(KindRole)
@@ -458,9 +557,8 @@ class NavDelegate(QStyledItemDelegate):
                     path.addRoundedRect(QRectF(rect).adjusted(8, 2, -8, -2), t["rs"] + 2, t["rs"] + 2)
                     p.fillPath(path, _c(t["accent"], 40) if selected else _c(t["hover"]))
                 key = index.data(KeyRole)
+                draw_icon(p, NAV_ICONS.get(key, "folder"), t["tints"].get(key) or t["dim"], rect.center().x() - 9, rect.center().y() - 9, 19)
                 p.setPen(Qt.NoPen)
-                p.setBrush(_c((t["tints"].get(key) or t["dim"]) if key else t["dim"]))
-                p.drawEllipse(QRectF(rect.center().x() - 5, rect.center().y() - 5, 10, 10))
                 if (index.data(CountRole) or 0) and key != "drafts":
                     p.setBrush(_c(t["accent"]))
                     p.drawEllipse(QRectF(rect.center().x() + 7, rect.center().y() - 11, 7, 7))
@@ -523,7 +621,7 @@ class NavDelegate(QStyledItemDelegate):
             path = QPainterPath()
             path.addRoundedRect(card, t["rs"] + 2, t["rs"] + 2)
             p.fillPath(path, (_c(t["accent"]) if flat else _c(t["accent"], 40)) if selected else _c(t["hover"]))   # Ardoise : sélection pleine
-        sel_text = _c(t["on"]) if flat else _c(t["accent"])
+        sel_text = _c(t["on"]) if flat else _c(t["ink"])
         key, count, depth = index.data(KeyRole), index.data(CountRole) or 0, index.data(DepthRole) or 0
         toggle, folded = index.data(ToggleRole), bool(index.data(FoldedRole))
         left = rect.left() + 22 + 14 * min(int(depth), 3)
@@ -540,10 +638,8 @@ class NavDelegate(QStyledItemDelegate):
         if kind == "acctview":                                                         # une boîte mail sous « Boîte de réception » / « Envoyés »
             draw_avatar(p, QRect(int(left) - 4, rect.center().y() - 9, 18, 18), label, label, t)
         else:
-            tint = t["tints"].get(key) or t["dim"]
-            p.setPen(Qt.NoPen)
-            p.setBrush(_c(tint if selected or key in t["tints"] else t["dim"]))
-            p.drawEllipse(QRectF(left, rect.center().y() - 4.5, 9, 9))
+            tint = t["on"] if flat and selected else t["tints"].get(key) or t["dim"]
+            draw_icon(p, NAV_ICONS.get(key, "search" if str(key or "").startswith("saved:") else "folder"), tint, left - 3, rect.center().y() - 8.5, 18)
         f = QFont(option.font)
         f.setPixelSize(14)
         f.setBold(selected or bool(count) and key != "drafts" and kind != "acctview")
@@ -567,6 +663,6 @@ class NavDelegate(QStyledItemDelegate):
             p.drawText(pill, Qt.AlignCenter, txt)
         p.setFont(f)
         p.setPen(sel_text if selected else _c(t["text"]))
-        text_rect = QRect(left + 20, rect.top(), rect.right() - left - 20 - pill_w - 24, rect.height())
+        text_rect = QRect(left + 26, rect.top(), rect.right() - left - 26 - pill_w - 24, rect.height())
         p.drawText(text_rect, Qt.AlignLeft | Qt.AlignVCenter, p.fontMetrics().elidedText(label, Qt.ElideRight, text_rect.width()))
         p.restore()
