@@ -545,6 +545,13 @@ class SettingsDialog(QDialog):
         hero.setChecked(self.cfg.get("hero") is not False)
         hero.toggled.connect(lambda v: self._set("hero", bool(v)))
         form.addRow("", hero)
+        for key, text in (("hero_decor", tr("Décor des saisons et des fêtes dans le bandeau")), ("hero_motion", tr("Animer ce décor (neige, feuilles, feux d'artifice…)"))):
+            box = QCheckBox(text)
+            box.setChecked(self.cfg.get(key) is not False)
+            box.setEnabled(hero.isChecked())
+            box.toggled.connect(lambda v, key=key: self._set(key, bool(v)))
+            hero.toggled.connect(box.setEnabled)
+            form.addRow("", box)
         form = page.card(tr("Accusés de lecture")).form()
         req = QCheckBox(tr("Demander un accusé de lecture à chaque message envoyé (modifiable message par message)"))
         req.setChecked(bool(self.cfg.get("receipt_request", False)))
@@ -900,7 +907,7 @@ class SettingsDialog(QDialog):
         if key == "style" and value in STYLES:
             self.cfg["accent"] = STYLES[value]["accent"]          # chaque style arrive avec sa couleur d'accent (modifiable ensuite)
         self.cfg.save()
-        if key in ("threads", "swipe", "swipe_invert", "hero"):
+        if key in ("threads", "swipe", "swipe_invert", "hero", "hero_decor", "hero_motion"):
             self.main.reload()
         if key == "arrows_highlight":
             self.main.list.highlight_only = bool(value)

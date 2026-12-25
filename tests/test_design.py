@@ -237,6 +237,7 @@ def test_long_check_boxes_wrap_in_a_small_window():
         return
     from PySide6.QtWidgets import QCheckBox
     d.resize(900, 600)                                                       # la plus petite taille permise
+    _app.setStyleSheet(T.build_qss(w.t) + "\nQWidget { font-size: 15px; }")               # texte plus large, comme avec les polices d'autres systèmes
     d.show()
     d.open_page("look")
     for _ in range(10):
@@ -245,6 +246,7 @@ def test_long_check_boxes_wrap_in_a_small_window():
     assert page.widget().width() <= page.viewport().width() + 1, (page.widget().width(), page.viewport().width())
     assert any("\n" in b.text() for b in page.findChildren(QCheckBox))
     d.close()
+    w.apply_theme()
 
 
 def test_mistyped_user_name_is_caught_and_saving_lifts_the_pause():

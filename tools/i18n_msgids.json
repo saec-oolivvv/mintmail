@@ -402,6 +402,9 @@
  "Analyser chaque message à l'ouverture": [
   "settings.py"
  ],
+ "Animer ce décor (neige, feuilles, feux d'artifice…)": [
+  "settings_window.py"
+ ],
  "Annuler": [
   "compose.py",
   "extras.py",
@@ -1106,6 +1109,9 @@
  ],
  "Débloquer l'expéditeur": [
   "reader.py"
+ ],
+ "Décor des saisons et des fêtes dans le bandeau": [
+  "settings_window.py"
  ],
  "Définissez d'abord un code de jumelage (%d caractères minimum)": [
   "settings_extra.py"
@@ -2958,6 +2964,21 @@
  "blocage(s)": [
   "syncdata.py"
  ],
+ "bon 1er mai": [
+  "seasons.py"
+ ],
+ "bon réveillon": [
+  "seasons.py"
+ ],
+ "bonne Saint-Nicolas": [
+  "seasons.py"
+ ],
+ "bonne Saint-Valentin": [
+  "seasons.py"
+ ],
+ "bonne année %d": [
+  "seasons.py"
+ ],
  "calendrier introuvable (vérifiez l'adresse)": [
   "caldav.py"
  ],
@@ -3005,6 +3026,9 @@
  ],
  "demain": [
   "tasks.py"
+ ],
+ "demain, %d": [
+  "seasons.py"
  ],
  "dimanche": [
   "slots.py"
@@ -3103,6 +3127,18 @@
  "jeudi": [
   "slots.py"
  ],
+ "joyeuses Pâques": [
+  "seasons.py"
+ ],
+ "joyeuses fêtes": [
+  "seasons.py"
+ ],
+ "joyeux Halloween": [
+  "seasons.py"
+ ],
+ "joyeux Noël": [
+  "seasons.py"
+ ],
  "juil.": [
   "util.py"
  ],
@@ -3177,6 +3213,9 @@
  ],
  "pièce jointe": [
   "backend.py"
+ ],
+ "plus que %d jours avant %d": [
+  "seasons.py"
  ],
  "port TCP %d indisponible (%s)": [
   "p2p.py"

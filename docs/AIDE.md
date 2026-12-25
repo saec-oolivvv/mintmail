@@ -1,4 +1,4 @@
-# Aide de MintMail 1.58.0
+# Aide de MintMail 1.59.1
 _Généré par `make docs` depuis l'aide intégrée (touche F1 dans l'application)._
 
 ## Premiers pas
@@ -508,6 +508,10 @@ Paramètres → Application → Maintenance :
 
 ## Apparence et réglages
 
+### Saisons et fêtes
+
+Le bandeau d'accueil suit aussi le calendrier : hiver, printemps, été, automne, et les fêtes (Saint-Nicolas, Noël, Nouvel An, Saint-Valentin, Pâques, 1er mai, Halloween), avec un mot dans la salutation. Le décor s'anime quand vous arrivez sur la fenêtre ou survolez le bandeau, puis se fige au bout de 40 secondes pour ménager la batterie. Paramètres → Apparence : garder le bandeau sans décor, ou le décor sans mouvement.
+
 ### Retrouver un réglage
 
 En haut à gauche des Paramètres, « Rechercher un réglage » ne garde que les pages qui en parlent ; Entrée ouvre la première. Tapez par exemple « accusé », « son » ou « glisser ».
@@ -660,7 +664,7 @@ Mise à jour : sudo apt install ./mintmail_X.Y.Z_all.deb (vos réglages et votre
 
 ## À propos et crédits
 
-### MintMail 1.58.0
+### MintMail 1.59.1
 
 Le client mail pour Linux Mint dont l'IA est l'ADN : il lit, trie, résume, classe, rédige et agit avec vous — toujours avec votre accord.  
 Application Qt (PySide6) / Python, sans service cloud imposé : vos mails, vos clés et vos réglages restent chez vous.

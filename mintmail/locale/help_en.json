@@ -397,6 +397,10 @@
    "title": "Appearance and settings",
    "items": [
     [
+     "Seasons and holidays",
+     "The welcome banner also follows the calendar: winter, spring, summer, autumn, and holidays (Saint Nicholas, Christmas, New Year, Valentine's Day, Easter, May Day, Halloween), with a word in the greeting. The scenery moves when you come to the window or point at the banner, then freezes after 40 seconds to spare the battery. Settings → Appearance: keep the banner without scenery, or the scenery without motion."
+    ],
+    [
      "Finding a setting",
      "At the top left of Settings, “Search settings” keeps only the pages that mention it; Enter opens the first one. Type for example “receipt”, “sound” or “swipe”."
     ],

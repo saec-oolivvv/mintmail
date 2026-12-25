@@ -427,6 +427,8 @@ SECTIONS: List[Dict] = [
          "Paramètres → Application → Maintenance :\n• Créer une sauvegarde : un seul fichier .zip avec réglages et cache (mots de passe exclus, ils restent dans le trousseau), lisible par vous seul.\n• Restaurer : l'état actuel est d'abord sauvegardé (before-restore-…), donc la restauration est annulable. Relancez ensuite MintMail.\n• Contrôler maintenant / rapport de diagnostic : vérifie la base et les réglages, enregistre un rapport sans mot de passe à joindre à une demande d'aide.\n• Mode sans échec : après 3 démarrages ratés de suite (ou « mintmail --safe-mode »), MintMail démarre sans synchronisation entre machines, alertes, sons ni absence automatique, sans toucher à vos réglages, et met de côté (jamais supprime) une base ou un fichier de réglages illisible. Lignes de commande : --backup, --restore."),
     ]},
     {"id": "look", "title": "Apparence et réglages", "items": [
+        ("Saisons et fêtes",
+         "Le bandeau d'accueil suit aussi le calendrier : hiver, printemps, été, automne, et les fêtes (Saint-Nicolas, Noël, Nouvel An, Saint-Valentin, Pâques, 1er mai, Halloween), avec un mot dans la salutation. Le décor s'anime quand vous arrivez sur la fenêtre ou survolez le bandeau, puis se fige au bout de 40 secondes pour ménager la batterie. Paramètres → Apparence : garder le bandeau sans décor, ou le décor sans mouvement."),
         ("Retrouver un réglage",
          "En haut à gauche des Paramètres, « Rechercher un réglage » ne garde que les pages qui en parlent ; Entrée ouvre la première. Tapez par exemple « accusé », « son » ou « glisser »."),
         ("Bandeau d'accueil et boutons rapides",

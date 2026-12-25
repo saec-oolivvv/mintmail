@@ -41,6 +41,7 @@ class Card(QFrame):
         f.setHorizontalSpacing(16)
         f.setVerticalSpacing(10)
         f.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        f.setRowWrapPolicy(QFormLayout.WrapLongRows)          # police large ou petite fenêtre : le champ passe sous son étiquette au lieu de dépasser
         self._lay.addLayout(f)
         return f
 
@@ -77,7 +78,7 @@ class Page(QScrollArea):
             if full is None or box.text().replace("\n", " ") != full:
                 full = box.text().replace("\n", " ")
                 box.setProperty("mm_full", full)
-            fm, room, lines = box.fontMetrics(), max(240, self.viewport().width() - 300), [""]
+            fm, room, lines = box.fontMetrics(), max(240, self.viewport().width() - 340), [""]
             for word in full.split(" "):
                 if lines[-1] and fm.horizontalAdvance(lines[-1] + " " + word) > room:
                     lines.append(word)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.60.0
+- Bandeau d'accueil au fil de l'année : quatre saisons, et Saint-Nicolas, Noël, Nouvel An (avec compte à rebours), Saint-Valentin, Pâques, 1er mai et Halloween, avec un mot dans la salutation.
+- Décors animés en douceur (neige, feuilles, feux d'artifice…), au repos après 40 secondes pour ménager la batterie ; réglables dans Paramètres → Apparence.
+- Paramètres : avec une police large ou une petite fenêtre, un champ passe sous son étiquette au lieu de dépasser.
+
 ## 1.59.1
 - Comptes : un identifiant qui ressemble à l'adresse à une ou deux lettres près est signalé à l'enregistrement.
 - Corriger un compte refusé par son serveur relance la connexion tout de suite, sans attendre la fin de la pause.

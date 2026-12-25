@@ -401,7 +401,7 @@ class MainWindow(ExtrasMixin, OrganizerMixin, AIMixin, QMainWindow):
         ll = QVBoxLayout(listcol)
         ll.setContentsMargins(0, 12, 0, 0)
         ll.setSpacing(6)
-        self.hero = Hero(lambda: self.t)
+        self.hero = Hero(lambda: self.t, options=lambda: (self.config.get("hero_decor") is not False, self.config.get("hero_motion") is not False))
         self.hero.hide()
         ll.addWidget(self.hero)
         self.title_row = QWidget()

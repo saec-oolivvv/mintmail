@@ -211,3 +211,9 @@ saine
 sains
 Haute
 Basse
+demain, %d
+plus que %d jours avant %d
+bonne Saint-Nicolas
+bon 1er mai
+bonne Saint-Valentin
+joyeux Halloween
